@@ -1,0 +1,11 @@
+[package]
+name = "skyfsnap-domain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Clean Architecture Layer 1: zero external dependencies.

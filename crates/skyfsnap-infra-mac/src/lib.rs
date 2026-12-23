@@ -1,0 +1,34 @@
+//! Layer 4 (Infrastructure - macOS 12.3+): Native AppKit / ScreenCaptureKit / VideoToolbox / Vision.
+
+#[cfg(target_os = "macos")]
+pub mod alias_registry;
+#[cfg(target_os = "macos")]
+pub mod capture_sck;
+#[cfg(target_os = "macos")]
+pub mod clipboard;
+#[cfg(target_os = "macos")]
+pub mod editor_appkit;
+#[cfg(target_os = "macos")]
+pub mod memory;
+#[cfg(target_os = "macos")]
+pub mod ocr_vision;
+#[cfg(target_os = "macos")]
+pub mod overlay_appkit;
+#[cfg(target_os = "macos")]
+pub mod pin_window;
+#[cfg(target_os = "macos")]
+pub mod recorder_vt;
+#[cfg(target_os = "macos")]
+pub mod scroll_mac;
+#[cfg(target_os = "macos")]
+pub mod settings_appkit;
+#[cfg(target_os = "macos")]
+pub mod single_instance;
+#[cfg(target_os = "macos")]
+pub mod startup;
+#[cfg(target_os = "macos")]
+pub mod toast_window;
+#[cfg(target_os = "macos")]
+pub mod tray_hotkey;
+#[cfg(target_os = "macos")]
+pub mod window_detect;

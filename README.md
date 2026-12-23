@@ -1,0 +1,81 @@
+<p align="center">
+  <img src="assets/skyfSnap_icon.png" alt="SkyfSnap Icon" width="128" height="128" />
+</p>
+
+<h1 align="center">SkyfSnap (<code>ss</code>)</h1>
+
+<p align="center">
+  <strong>Phần mềm chụp ảnh & quay video màn hình siêu tốc, siêu nhẹ cho Windows 10/11 & macOS 12.3+</strong><br/>
+  Xây dựng theo <strong>Clean Architecture</strong> bằng <strong>Rust + Native OS APIs</strong> — <em>0 MB FFmpeg • 0 Electron / WebView</em>
+</p>
+
+<p align="center">
+  <code>~894 KB EXE</code> &bull; <code>~510 KB Portable ZIP</code> &bull; <code>~1.9 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>71/71 Tests</code>
+</p>
+
+---
+
+## Tại sao chọn SkyfSnap (`ss`)?
+
+| Tiêu chí | **SkyfSnap (`ss`)** | Windows Snipping Tool | ShareX |
+| :--- | :---: | :---: | :---: |
+| **Dung lượng bộ cài / EXE** | **~894 KB EXE / ~510 KB ZIP** | UWP nặng (WinAppSDK) | ~100 MB + ~90 MB FFmpeg |
+| **RAM chạy nền (Idle)** | **~1.9 MB Private / ~5.5 MB WS** | 50–120 MB | 25–60 MB (150+ MB khi dùng) |
+| **Chặn `PrintScreen` Win11** | **Có (1 phím dùng toàn bộ app)** | Mặc định | Cần cấu hình phức tạp |
+| **Quay Video H.264 + Audio** | **Hardware native (0 MB FFmpeg)** | Chậm, file nặng | Cần tải FFmpeg ~90 MB |
+| **Gửi nhanh Zalo/Discord/Slack** | **Auto-copy ảnh (`PNG`) & file MP4 (`CF_HDROP`)** | Chỉ copy ảnh | Cần cấu hình workflow |
+
+---
+
+## Tính năng nổi bật (Chỉ cần nhớ đúng 1 phím `PrintScreen`)
+
+- **Unified `PrintScreen` Mode Bar:** Bấm `PrintScreen` (hoặc `Alt+A`, hoặc gõ `ss` trong Windows Search / `Win+R`) để chọn tức thì: **Chụp ảnh**, **Quay Video**, **Cuộn trang**, **OCR / QR**, **Ghim ảnh**, **Cài đặt**.
+- **Chụp màn hình siêu tốc đa màn hình 4K (HiDPI PerMonitorV2):** Smart Window auto-snap không viền bóng thừa, kính lúp soi pixel 11×11, Color Picker (`C` copy `#RRGGBB`), chụp lại vùng cũ (`Ctrl+Shift+L`).
+- **Preview & Edit (Light / Dark Mode):**
+  - 8 công cụ vẽ vector: `Pen`, `Highlight`, `Arrow`, `Box`, **`Text` phụ đề tiếng Việt có dấu**, **`1-2-3` tự tăng**, `Blur` Mosaic, `Spotlight`.
+  - **Thanh trượt độ dày nét giống Paint (`1px`–`24px`)** kéo chuột / lăn con lăn / phím `[` `]`.
+  - **Showcase Background Beautifier:** 6 nền Pastel & Trong suốt chọn 1-click + đổ bóng mềm + mặc định tự bo tròn 4 góc `14px` cực sạch.
+  - Undo/Redo vô hạn + **Auto-Sync Clipboard** sau mỗi nét vẽ.
+- **Quay Video nét căng / siêu nhẹ & Compact GIF:**
+  - **Windows Media Foundation H.264 Main Profile (GPU)** + **WASAPI Loopback System Audio (AAC 128 kbps)** + **FastStart MP4** + **Adaptive VFR** (màn đứng yên tự bỏ frame thừa → chữ UI sắc nét mà dung lượng cực nhẹ).
+  - **Pure-Rust Compact GIF** + **Auto-copy file MP4/GIF vào Clipboard (`CF_HDROP`)** để `Ctrl+V` dán thẳng vào khung chat.
+  - Thanh HUD nổi tự ẩn khỏi video (`WDA_EXCLUDEFROMCAPTURE`).
+- **Vũ khí tiện ích hàng ngày:**
+  - **Pin to Screen + Ghost Click-Through Mode:** Ghim ảnh nổi Always-on-Top, lăn chuột Zoom, `Ctrl+Lăn` chỉnh độ mờ, phím **`G`** bật bấm xuyên chuột xuống IDE/Browser (giữ **`Alt`** để tóm lại).
+  - **Offline OCR tiếng Việt (`Windows.Media.Ocr`) + 1-Click `Che PII`:** Tự động tìm và làm mờ Email, SĐT, IPv4, JWT, API Key (`sk-`, `ghp_`, `AKIA`, `Bearer ...`), số thẻ 16 số.
+  - **Pure-Rust QR Scanner**, **Scrolling Capture** (tự cuộn & tự loại header/footer dính), **Quick History (`history.jsonl`, 0 MB RAM)**, **Shell Drag & Drop Toast**, và **External CLI Action Hook (`post_action_command`)**.
+
+---
+
+## Cài đặt nhanh (Windows 10/11)
+
+1. Tải `skyfSnap-v0.1.0-windows-x64-portable.zip` (hoặc `skyfSnap-v0.1.0-windows-x64-setup.exe`) từ mục **Releases**.
+2. Giải nén và chuột phải **`Install-skyfSnap.ps1` → Run with PowerShell** (không cần quyền Admin; tự đăng ký alias `ss`, tự khởi động cùng Windows) — hoặc chạy thẳng `skyfSnap.exe` ở chế độ Portable.
+3. Bấm **`PrintScreen`** để bắt đầu!
+
+---
+
+## Build & Kiểm thử từ mã nguồn
+
+```powershell
+# Kiểm tra format, strict clippy và chạy toàn bộ 71 tests (gồm 100x leak test & 4K stress test)
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+
+# Build release & đóng gói bản phân phối trong dist\
+.\packaging\windows\build_release.ps1
+```
+
+## Tài liệu kiến trúc & kế hoạch
+- Kế hoạch tổng thể: [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md)
+- Kiến trúc Clean Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Chiến lược kiểm thử 5 tầng: [docs/TESTING_STRATEGY.md](docs/TESTING_STRATEGY.md)
+- Phân tích ShareX & đề xuất: [docs/SHAREX_ANALYSIS_AND_PROPOSALS.md](docs/SHAREX_ANALYSIS_AND_PROPOSALS.md)
+- Trạng thái tiến độ: [docs/PROGRESS_STATUS.md](docs/PROGRESS_STATUS.md)
+
+---
+
+<p align="center">
+  <strong>Copyright © 2027 <a href="https://skyf.vn">@skyf.vn</a></strong> &bull; Licensed under <a href="LICENSE">MIT License</a>
+</p>

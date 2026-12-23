@@ -1,0 +1,23 @@
+[package]
+name = "skyfsnap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "skyfSnap"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+skyfsnap-domain = { path = "../../crates/skyfsnap-domain" }
+skyfsnap-application = { path = "../../crates/skyfsnap-application" }
+skyfsnap-adapters = { path = "../../crates/skyfsnap-adapters" }
+
+[target.'cfg(windows)'.dependencies]
+skyfsnap-infra-win = { path = "../../crates/skyfsnap-infra-win" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+skyfsnap-infra-mac = { path = "../../crates/skyfsnap-infra-mac" }

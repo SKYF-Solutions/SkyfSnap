@@ -1,0 +1,15 @@
+[package]
+name = "skyfsnap-application"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Clean Architecture Layer 2: depends ONLY on domain.
+skyfsnap-domain = { path = "../skyfsnap-domain" }
+
+[dev-dependencies]
+skyfsnap-testkit = { path = "../skyfsnap-testkit" }

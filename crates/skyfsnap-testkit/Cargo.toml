@@ -1,0 +1,12 @@
+[package]
+name = "skyfsnap-testkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+skyfsnap-domain = { path = "../skyfsnap-domain" }
+skyfsnap-application = { path = "../skyfsnap-application" }

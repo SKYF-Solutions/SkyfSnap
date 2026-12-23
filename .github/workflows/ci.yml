@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check-and-test:
+    name: Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run unit, application, adapter & contract tests
+        run: cargo test --workspace
+
+      - name: Build optimized release binary
+        run: cargo build --release --bin skyfSnap
+
+      - name: Report release binary size & build portable package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $file = Get-Item "target/release/skyfSnap.exe"
+          $mb = [math]::Round($file.Length / 1MB, 2)
+          Write-Host "Windows release size: $mb MB ($($file.Length) bytes)"
+          if ($file.Length -gt 5MB) { throw "Release binary exceeded 5 MB budget!" }
+          & ./packaging/windows/build_release.ps1 -SkipChecks
+
+      - name: Report release binary size (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          SIZE=$(stat -f%z target/release/skyfSnap)
+          echo "macOS release size: ${SIZE} bytes"
+          if [ "$SIZE" -gt 8388608 ]; then echo "Release binary exceeded 8 MB budget!"; exit 1; fi

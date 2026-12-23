@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/skyfsnap-domain",
+    "crates/skyfsnap-application",
+    "crates/skyfsnap-adapters",
+    "crates/skyfsnap-infra-win",
+    "crates/skyfsnap-infra-mac",
+    "crates/skyfsnap-testkit",
+    "apps/skyfsnap",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["@skyf.vn"]
+homepage = "https://skyf.vn"
+description = "SkyfSnap (ss) — Ultra-fast, ultra-lightweight native screenshot & screen recording tool for Windows and macOS"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

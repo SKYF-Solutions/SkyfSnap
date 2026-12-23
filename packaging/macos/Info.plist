@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>SkyfSnap</string>
+    <key>CFBundleExecutable</key>
+    <string>skyfSnap</string>
+    <key>CFBundleIdentifier</key>
+    <string>vn.skyf.skyfsnap</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>SkyfSnap</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2027 @skyf.vn. All rights reserved.</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>12.3</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>MDItemKeywords</key>
+    <array>
+        <string>ss</string>
+        <string>skyfSnap</string>
+        <string>screenshot</string>
+        <string>snip</string>
+        <string>screen recorder</string>
+    </array>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>skyfSnap needs Screen Recording permission to capture screenshots and record video regions.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>skyfSnap needs Microphone permission when you enable voice recording.</string>
+</dict>
+</plist>

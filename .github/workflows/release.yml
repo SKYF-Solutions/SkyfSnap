@@ -1,0 +1,75 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    name: Build Windows x64 Release & Installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Run quality gates, build EXE, Portable ZIP & Inno Setup Installer
+        shell: pwsh
+        run: |
+          & ./packaging/windows/build_release.ps1
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: skyfsnap-windows-x64
+          path: dist/*
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: skyfsnap-windows-x64
+          path: release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: "SkyfSnap ${{ inputs.tag || github.ref_name }} (Windows x64)"
+          generate_release_notes: true
+          body: |
+            ## SkyfSnap (`ss`) — Ultra-Fast Screenshot & Screen Recorder
+            **Copyright © 2027 @skyf.vn**
+
+            ### Highlights
+            - **Unified `PrintScreen` Mode Bar** — 1 phím duy nhất cho Chụp ảnh, Quay Video/GIF, Cuộn trang, OCR/QR, Ghim ảnh & Cài đặt.
+            - **Preview & Edit (Light/Dark Mode)** — 8 công cụ vẽ vector, phụ đề tiếng Việt, Paint-style size slider (`1px–24px`), 6 nền Showcase Pastel/Trong suốt + mặc định bo tròn 4 góc `14px`.
+            - **Hardware Video Recording (0 MB FFmpeg)** — Media Foundation H.264 FastStart + WASAPI System Audio (AAC 128 kbps) + Adaptive VFR + Compact GIF + Auto-copy file MP4 (`CF_HDROP`) để `Ctrl+V` dán thẳng Zalo/Discord/Slack.
+            - **Power Utilities** — Pin to Screen + Ghost Click-Through (`G`), Offline Vietnamese OCR (`Windows.Media.Ocr`), 1-Click `Che PII`, Pure-Rust QR Scanner, Scrolling Capture (tự loại sticky header/footer), Quick History (`history.jsonl`).
+            - **Ultra-Lightweight** — `~894 KB` EXE, `~510 KB` Portable ZIP, `~1.9 MB` Private RAM idle, `71/71` tests (gồm 100x leak test & 4K UHD test).
+
+            ### Downloads
+            - **Windows Installer (`*-setup.exe`)**: Cài 1-click không cần quyền Admin, tự đăng ký alias `ss` & khởi động cùng Windows.
+            - **Windows Portable (`*-portable.zip`)**: Chạy thẳng không cần cài hoặc chạy `Install-skyfSnap.ps1`.
+            - **Standalone EXE (`SkyfSnap-*-windows-x64.exe`)**: 1 file `.exe` duy nhất chạy ngay.
+          files: |
+            release-assets/*

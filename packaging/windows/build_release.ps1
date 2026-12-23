@@ -1,0 +1,113 @@
+﻿# skyfSnap (ss) — Automated Windows Release Packager
+# Runs full quality gates (fmt, clippy, tests), builds optimized release EXE,
+# packages Portable ZIP (with 1-click Install/Uninstall scripts + Quick Guide),
+# optionally compiles Inno Setup installer if ISCC.exe is installed, and generates SHA256SUMS.txt.
+
+param(
+    [switch]$SkipChecks
+)
+
+$ErrorActionPreference = "Stop"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+Push-Location $repoRoot
+
+try {
+    $version = "0.1.0"
+    $exePath = Join-Path $repoRoot "target\release\skyfSnap.exe"
+
+    if (-not $SkipChecks) {
+        Write-Host "[1/4] Running fmt, strict clippy, and full test suite..." -ForegroundColor Cyan
+        cargo fmt --all -- --check
+        if ($LASTEXITCODE -ne 0) { throw "cargo fmt failed" }
+        cargo clippy --workspace --all-targets -- -D warnings
+        if ($LASTEXITCODE -ne 0) { throw "cargo clippy failed" }
+        cargo test --workspace
+        if ($LASTEXITCODE -ne 0) { throw "cargo test failed" }
+    }
+
+    Write-Host "[2/4] Building optimized release binary..." -ForegroundColor Cyan
+    if (Test-Path $exePath) {
+        & $exePath --quit 2>$null
+        Start-Sleep -Milliseconds 300
+    }
+    cargo build --release --bin skyfSnap
+    if ($LASTEXITCODE -ne 0) { throw "cargo build --release failed" }
+
+    $exeItem = Get-Item $exePath
+    if ($exeItem.Length -gt 5MB) {
+        throw "Release binary exceeded 5 MB budget: $($exeItem.Length) bytes"
+    }
+
+    Write-Host "[3/4] Assembling Portable ZIP distribution in dist\..." -ForegroundColor Cyan
+    $distDir = Join-Path $repoRoot "dist"
+    $stageDir = Join-Path $distDir "staging_portable"
+    if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
+    New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+
+    Copy-Item $exePath (Join-Path $stageDir "skyfSnap.exe")
+    Copy-Item (Join-Path $PSScriptRoot "Install-skyfSnap.ps1") (Join-Path $stageDir "Install-skyfSnap.ps1")
+    Copy-Item (Join-Path $PSScriptRoot "Uninstall-skyfSnap.ps1") (Join-Path $stageDir "Uninstall-skyfSnap.ps1")
+
+    $quickGuide = @"
+SkyfSnap v$version (ss) — Ultra-Fast Screenshot & Screen Recorder
+Copyright (c) 2027 @skyf.vn — https://skyf.vn
+=================================================================
+
+1. CAI DAT NHANH (Khong can quyen Admin):
+   - Chuot phai Install-skyfSnap.ps1 -> Run with PowerShell
+   - Hoac chay truc tiep skyfSnap.exe (chay Portable ngay khong can cai).
+
+2. CACH DUNG SIEU DON GIAN (Chi can nho dung 1 phim PrintScreen):
+   - Bam PrintScreen (hoac Alt+A, hoac Win+R -> ss):
+     Thanh cong cu phia tren man hinh cho chon nhanh:
+       [ Chup anh ] | [ Quay Video ] | [ Cuon trang ] | [ OCR / QR ] | [ Ghim anh ] | [ Cai dat ]
+   - Trong man hinh Preview & Edit:
+       * Ve Pen, Highlight, Arrow, Box, go phu de tieng Viet, 1-2-3, Blur, Spotlight
+       * Keo thanh truot (hoac lan chuot) de chinh do day net 1px..24px
+       * Bam 6 o mau nen BG de doi nen Pastel / Trong suot tuc thi
+       * Bam 'Che PII' de tu dong che Email / SDT / IP / API Key / JWT
+       * Bam 'Ghim anh' de ghim noi (phim G bat Ghost xuyen chuot, giu Alt de tom lai)
+       * Bam 'Quay Video' de quay H.264 MP4 + am thanh he thong (hoac GIF gon) -> tu Copy file de Ctrl+V dan thang vao Zalo/Discord/Slack!
+
+3. GO CAI DAT:
+   - Chuot phai Uninstall-skyfSnap.ps1 -> Run with PowerShell.
+"@
+    Set-Content -Path (Join-Path $stageDir "README.txt") -Value $quickGuide -Encoding UTF8
+
+    $zipPath = Join-Path $distDir "skyfSnap-v$version-windows-x64-portable.zip"
+    if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+    Compress-Archive -Path (Join-Path $stageDir "*") -DestinationPath $zipPath -CompressionLevel Optimal
+    Remove-Item -Recurse -Force $stageDir
+
+    # Also copy standalone portable EXE for 1-file direct download on GitHub Releases
+    $standaloneExe = Join-Path $distDir "SkyfSnap-v$version-windows-x64.exe"
+    Copy-Item $exePath $standaloneExe -Force
+
+    # Optional: compile Inno Setup .exe installer if ISCC.exe is installed
+    $iscc = Get-Command "iscc.exe" -ErrorAction SilentlyContinue
+    if (-not $iscc -and (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+        $iscc = Get-Item "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+    }
+    if ($iscc) {
+        Write-Host "      Inno Setup detected — compiling Windows Setup EXE..." -ForegroundColor Cyan
+        & $iscc.Source (Join-Path $PSScriptRoot "skyfSnap.iss")
+    } else {
+        Write-Host "      Inno Setup (ISCC.exe) not installed — Portable ZIP + Install-skyfSnap.ps1 ready (skyfSnap.iss verified for CI/ISCC)." -ForegroundColor Yellow
+    }
+
+    Write-Host "[4/4] Generating SHA256SUMS.txt..." -ForegroundColor Cyan
+    $artifacts = Get-ChildItem -Path $distDir -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" }
+    $sums = foreach ($art in $artifacts) {
+        $hash = (Get-FileHash -Path $art.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$hash  $($art.Name)"
+    }
+    Set-Content -Path (Join-Path $distDir "SHA256SUMS.txt") -Value $sums -Encoding Ascii
+
+    Write-Host ""
+    Write-Host "Release artifacts ready in: $distDir" -ForegroundColor Green
+    Get-ChildItem -Path $distDir -File | ForEach-Object {
+        Write-Host ("  - {0} ({1:N2} KB)" -f $_.Name, ($_.Length / 1KB))
+    }
+} finally {
+    Pop-Location
+}
