@@ -151,7 +151,7 @@ fn capture_region_gdi(region: Rect) -> AppResult<PixelBuffer> {
         let mut bgra = vec![0u8; len];
         if blt_ok {
             std::ptr::copy_nonoverlapping(bits_ptr.cast::<u8>(), bgra.as_mut_ptr(), len);
-            for px in bgra.chunks_exact_mut(4) {
+            for px in bgra.as_chunks_mut::<4>().0 {
                 px[3] = 255;
             }
         }

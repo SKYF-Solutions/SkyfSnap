@@ -128,7 +128,7 @@ impl PixelBuffer {
         for y in 0..self.height as usize {
             let row_start = y * (self.stride as usize);
             let row = &self.bgra[row_start..row_start + row_bytes];
-            for px in row.chunks_exact(4) {
+            for px in row.as_chunks::<4>().0 {
                 rgba.push(px[2]); // R
                 rgba.push(px[1]); // G
                 rgba.push(px[0]); // B
@@ -145,7 +145,7 @@ impl PixelBuffer {
         for y in 0..self.height as usize {
             let row_start = y * (self.stride as usize);
             let row = &self.bgra[row_start..row_start + row_bytes];
-            for px in row.chunks_exact(4) {
+            for px in row.as_chunks::<4>().0 {
                 rgb.push(px[2]); // R
                 rgb.push(px[1]); // G
                 rgb.push(px[0]); // B

@@ -84,13 +84,17 @@ Copyright (c) 2027 @skyf.vn — https://skyf.vn
     Copy-Item $exePath $standaloneExe -Force
 
     # Optional: compile Inno Setup .exe installer if ISCC.exe is installed
-    $iscc = Get-Command "iscc.exe" -ErrorAction SilentlyContinue
-    if (-not $iscc -and (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
-        $iscc = Get-Item "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+    $isccExe = $null
+    $isccCmd = Get-Command "iscc.exe" -ErrorAction SilentlyContinue
+    if ($isccCmd) {
+        $isccExe = $isccCmd.Source
+    } elseif (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") {
+        $isccExe = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
     }
-    if ($iscc) {
-        Write-Host "      Inno Setup detected — compiling Windows Setup EXE..." -ForegroundColor Cyan
-        & $iscc.Source (Join-Path $PSScriptRoot "skyfSnap.iss")
+    if ($isccExe) {
+        Write-Host "      Inno Setup detected ($isccExe) — compiling Windows Setup EXE..." -ForegroundColor Cyan
+        & $isccExe (Join-Path $PSScriptRoot "skyfSnap.iss")
+        if ($LASTEXITCODE -ne 0) { throw "Inno Setup (ISCC.exe) failed with exit code $LASTEXITCODE" }
     } else {
         Write-Host "      Inno Setup (ISCC.exe) not installed — Portable ZIP + Install-skyfSnap.ps1 ready (skyfSnap.iss verified for CI/ISCC)." -ForegroundColor Yellow
     }

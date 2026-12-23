@@ -195,7 +195,7 @@ fn run_pin_window(image: PixelBuffer) -> AppResult<()> {
 
     // Premultiply alpha for crisp rounded transparent screenshots when pinned.
     let mut premul = image.bgra_bytes().to_vec();
-    for px in premul.chunks_exact_mut(4) {
+    for px in premul.as_chunks_mut::<4>().0 {
         let a = u16::from(px[3]);
         if a < 255 {
             px[0] = ((u16::from(px[0]) * a + 127) / 255) as u8;

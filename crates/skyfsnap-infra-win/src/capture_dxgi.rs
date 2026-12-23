@@ -231,7 +231,7 @@ fn copy_dxgi_resource_to_bgra(
             let dst_row = &mut out[y * row_bytes..(y + 1) * row_bytes];
             dst_row.copy_from_slice(src_row);
             // Ensure opaque alpha for PNG/D2D consistency.
-            for px in dst_row.chunks_exact_mut(4) {
+            for px in dst_row.as_chunks_mut::<4>().0 {
                 px[3] = 0xFF;
             }
         }
@@ -354,7 +354,7 @@ pub fn capture_via_gdi_bitblt() -> AppResult<CapturedDesktop> {
         let mut bgra = Vec::with_capacity(total_bytes);
         bgra.extend_from_slice(src);
         // Fast SIMD-friendly opaque alpha fill (4 bytes at a time via u32 OR).
-        for chunk in bgra.chunks_exact_mut(4) {
+        for chunk in bgra.as_chunks_mut::<4>().0 {
             chunk[3] = 0xFF;
         }
 

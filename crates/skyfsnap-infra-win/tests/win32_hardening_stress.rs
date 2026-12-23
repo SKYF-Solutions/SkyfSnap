@@ -63,7 +63,7 @@ fn stress_test_100_iterations_has_zero_gdi_handle_or_memory_leaks() {
     for i in 0..100u32 {
         let mut bgra = vec![0u8; 640 * 360 * 4];
         let val = (i % 250) as u8;
-        for px in bgra.chunks_exact_mut(4) {
+        for px in bgra.as_chunks_mut::<4>().0 {
             px[0] = val;
             px[1] = 128;
             px[2] = 255 - val;

@@ -978,7 +978,7 @@ fn render_final_to_pixel_buffer(state: &EditorState) -> AppResult<PixelBuffer> {
         let d = y * (out_stride as usize);
         out[d..d + out_stride as usize].copy_from_slice(&src[s..s + out_stride as usize]);
         // Force opaque alpha after flattening so PNG/DIB displays crisply everywhere.
-        for px in out[d..d + out_stride as usize].chunks_exact_mut(4) {
+        for px in out[d..d + out_stride as usize].as_chunks_mut::<4>().0 {
             px[3] = 0xFF;
         }
     }

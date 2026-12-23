@@ -186,7 +186,7 @@ pub fn encode_synthetic_mp4_for_test(
         let r = ((i * 15) % 255) as u8;
         let g = (120u8).wrapping_add((i * 7) as u8);
         let b = (220u8).wrapping_sub((i * 11) as u8);
-        for px in frame_buf.chunks_exact_mut(4) {
+        for px in frame_buf.as_chunks_mut::<4>().0 {
             px[0] = b;
             px[1] = g;
             px[2] = r;
@@ -229,7 +229,7 @@ pub fn encode_synthetic_mp4_with_audio_for_test(
     let mut pcm_buf = vec![0u8; audio_frames_per_video_frame * 4];
 
     for i in 0..frame_count {
-        for px in frame_buf.chunks_exact_mut(4) {
+        for px in frame_buf.as_chunks_mut::<4>().0 {
             px[0] = ((i * 9) % 255) as u8;
             px[1] = 160;
             px[2] = 90;

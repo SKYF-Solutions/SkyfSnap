@@ -257,8 +257,8 @@ fn parse_cf_dib_payload(bytes: &[u8]) -> Option<PixelBuffer> {
         if bpp == 32 {
             dst_row.copy_from_slice(&src_row[..(w as usize) * 4]);
             // Ensure alpha is opaque if all alpha bytes are zero (common in GDI/PrintScreen DIBs).
-            if dst_row.chunks_exact(4).all(|px| px[3] == 0) {
-                for px in dst_row.chunks_exact_mut(4) {
+            if dst_row.as_chunks::<4>().0.iter().all(|px| px[3] == 0) {
+                for px in dst_row.as_chunks_mut::<4>().0 {
                     px[3] = 255;
                 }
             }
