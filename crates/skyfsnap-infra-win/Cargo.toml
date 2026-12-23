@@ -7,11 +7,9 @@ license.workspace = true
 [lints]
 workspace = true
 
-[dependencies]
+[target.'cfg(windows)'.dependencies]
 skyfsnap-domain = { path = "../skyfsnap-domain" }
 skyfsnap-application = { path = "../skyfsnap-application" }
-
-[target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = [
     "Foundation_Collections",
     "Foundation_Numerics",

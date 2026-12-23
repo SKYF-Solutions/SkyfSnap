@@ -1,6 +1,8 @@
 //! Composition Root: wires concrete OS infrastructure & adapters into application use cases.
 
+#[cfg(windows)]
 use std::path::Path;
+#[cfg(windows)]
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 
@@ -9,27 +11,39 @@ use skyfsnap_adapters::clock::SystemClockAdapter;
 use skyfsnap_adapters::config_ini::IniConfigRepository;
 use skyfsnap_adapters::fs_storage::FsStorageAdapter;
 use skyfsnap_adapters::gif_codec::PureRustGifEncoder;
+#[cfg(windows)]
 use skyfsnap_adapters::history_store::JsonlHistoryStore;
 use skyfsnap_adapters::image_codec::PureRustImageEncoder;
+#[cfg(windows)]
 use skyfsnap_adapters::post_hook::ShellPostActionHook;
 use skyfsnap_adapters::qr_decoder::PureRustQrDecoder;
 use skyfsnap_adapters::stitcher::PureRustScrollStitcher;
 use skyfsnap_application::error::AppResult;
-use skyfsnap_application::ports::capture::{ClipboardPort, ClockPort, EditorHooks};
+use skyfsnap_application::ports::capture::EditorHooks;
+#[cfg(windows)]
+use skyfsnap_application::ports::capture::{ClipboardPort, ClockPort};
 use skyfsnap_application::ports::system::{
     AliasRegistryPort, ConfigRepositoryPort, SettingsCallbacks, SettingsWindowPort,
 };
+#[cfg(windows)]
 use skyfsnap_application::ports::utilities::{
     HistoryEntry, HistoryStorePort, OcrEnginePort, PinWindowPort, PostActionHookPort, QrDecoderPort,
 };
 use skyfsnap_application::use_cases::bootstrap::{BootstrapOutcome, BootstrapUseCase};
-use skyfsnap_application::use_cases::capture_region::{CaptureOutcome, CaptureRegionUseCase};
+#[cfg(windows)]
+use skyfsnap_application::use_cases::capture_region::CaptureOutcome;
+use skyfsnap_application::use_cases::capture_region::CaptureRegionUseCase;
 use skyfsnap_application::use_cases::manage_settings::ManageSettingsUseCase;
 use skyfsnap_application::use_cases::pin_image::PinImageUseCase;
-use skyfsnap_application::use_cases::record_video::{RecordOutcome, RecordVideoUseCase};
-use skyfsnap_application::use_cases::run_ocr::{OcrRegionOutcome, RunOcrUseCase};
+#[cfg(windows)]
+use skyfsnap_application::use_cases::record_video::RecordOutcome;
+use skyfsnap_application::use_cases::record_video::RecordVideoUseCase;
+#[cfg(windows)]
+use skyfsnap_application::use_cases::run_ocr::OcrRegionOutcome;
+use skyfsnap_application::use_cases::run_ocr::RunOcrUseCase;
 use skyfsnap_application::use_cases::scroll_capture::{ScrollCaptureOutcome, ScrollCaptureUseCase};
 use skyfsnap_domain::action::{AppAction, LaunchCommand};
+#[cfg(windows)]
 use skyfsnap_domain::pii::detect_sensitive_regions;
 
 #[cfg(windows)]

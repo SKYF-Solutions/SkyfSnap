@@ -7,6 +7,6 @@ license.workspace = true
 [lints]
 workspace = true
 
-[dependencies]
+[target.'cfg(target_os = "macos")'.dependencies]
 skyfsnap-domain = { path = "../skyfsnap-domain" }
 skyfsnap-application = { path = "../skyfsnap-application" }

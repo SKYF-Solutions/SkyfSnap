@@ -10,6 +10,7 @@ use std::process::ExitCode;
 
 use skyfsnap_adapters::cli::parse_cli_args;
 use skyfsnap_application::use_cases::bootstrap::BootstrapOutcome;
+#[cfg(windows)]
 use skyfsnap_domain::action::LaunchCommand;
 
 fn main() -> ExitCode {
