@@ -1,5 +1,6 @@
-# skyfSnap — Master Plan (Windows & macOS)
+# SkyfSnap (`ss`) — Master Plan (Windows & macOS)
 
+> **Ngôn ngữ / Language:** **Tiếng Việt** | [English](en/MASTER_PLAN.md)  
 > **Mục tiêu cốt lõi:** Xây dựng một ứng dụng chụp ảnh & quay video màn hình siêu tốc, siêu nhẹ, kế thừa tinh hoa của ShareX/Snipaste/CleanShot X, khắc phục hoàn toàn sự nặng nề của Windows Snipping Tool và sự bất tiện của macOS Screenshot. Chạy mượt trên cả **Windows 10/11** và **macOS 12.3+**, dứt điểm từng Milestone rồi mới publish **v1.0**.
 
 ---

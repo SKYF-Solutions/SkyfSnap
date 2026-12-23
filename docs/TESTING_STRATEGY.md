@@ -1,6 +1,7 @@
-# skyfSnap — Testing Strategy
+# SkyfSnap (`ss`) — Testing Strategy
 
-> Tài liệu quy định chiến lược kiểm thử, tiêu chuẩn coverage và cổng kiểm tra chất lượng (Quality Gates) cho từng Milestone của **skyfSnap**.
+> **Ngôn ngữ / Language:** **Tiếng Việt** | [English](en/TESTING_STRATEGY.md)  
+> Tài liệu quy định chiến lược kiểm thử, tiêu chuẩn coverage và cổng kiểm tra chất lượng (Quality Gates) cho từng Milestone của **SkyfSnap**.
 > **Nguyên tắc:** Không hoàn thành Milestone nào nếu chưa có test tương ứng và toàn bộ test suite chưa xanh 100%.
 
 ---

@@ -1,7 +1,7 @@
-# skyfSnap — Clean Architecture & Code Structure
+# SkyfSnap (`ss`) — Clean Architecture & Code Structure
 
-> Tài liệu này quy định kiến trúc tổng thể, quy tắc phụ thuộc (Dependency Rule), cấu trúc thư mục/crate, và tiêu chuẩn viết code cho **skyfSnap** (Windows 10/11 & macOS 12.3+).
-> **Trạng thái:** Chờ duyệt (Pending Approval) — chưa khởi tạo mã nguồn cho đến khi chốt xong tài liệu này.
+> **Ngôn ngữ / Language:** **Tiếng Việt** | [English](en/ARCHITECTURE.md)  
+> Tài liệu này quy định kiến trúc tổng thể, quy tắc phụ thuộc (Dependency Rule), cấu trúc thư mục/crate, và tiêu chuẩn viết code cho **SkyfSnap** (Windows 10/11 & macOS 12.3+).
 
 ---
 

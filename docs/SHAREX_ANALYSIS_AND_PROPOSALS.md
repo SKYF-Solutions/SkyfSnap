@@ -1,5 +1,6 @@
-# Phân tích hệ tính năng ShareX & Đề xuất sản phẩm cho `skyfSnap` (`ss`)
+# Phân tích hệ tính năng ShareX & Đề xuất sản phẩm cho `SkyfSnap` (`ss`)
 
+> **Ngôn ngữ / Language:** **Tiếng Việt** | [English](en/SHAREX_ANALYSIS_AND_PROPOSALS.md)  
 > **Tài liệu tham chiếu:** [MASTER_PLAN.md](MASTER_PLAN.md) · [ARCHITECTURE.md](ARCHITECTURE.md)  
 > **Mục tiêu tài liệu:** Giải phẫu toàn diện hệ tính năng của ShareX, đối chiếu với Windows Snipping Tool, macOS Screenshot, Snipaste và CleanShot X; từ đó chốt danh mục tính năng **Nên làm (Tier 1)**, **Nên vượt trội (Tier 2)**, và **Cố tình cắt bỏ (Tier 3)**, đồng thời ánh xạ chi tiết vào Clean Architecture 5 tầng và lộ trình M1–M7 của `skyfSnap` (`ss`) mà vẫn giữ vững kỷ luật **bộ cài < 5–8 MB**, **RAM idle < 8–15 MB**, **mở overlay < 16 ms**.
 
