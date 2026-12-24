@@ -13,6 +13,10 @@ impl MacOsStartupManager {
 }
 
 impl StartupPort for MacOsStartupManager {
+    fn is_launch_at_login_enabled(&self) -> AppResult<bool> {
+        Ok(false)
+    }
+
     fn set_launch_at_login(&self, _enabled: bool) -> AppResult<()> {
         Ok(())
     }

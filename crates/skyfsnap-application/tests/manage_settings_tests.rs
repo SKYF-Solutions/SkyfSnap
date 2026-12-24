@@ -62,3 +62,22 @@ fn update_rejects_conflicting_hotkeys_without_saving_or_touching_startup() {
     assert_eq!(repo.save_count.get(), 0);
     assert_eq!(startup.calls.get(), 0);
 }
+
+#[test]
+fn autostart_created_by_installer_survives_saving_an_unrelated_setting() {
+    let repo = FakeConfigRepository::default();
+    let startup = FakeStartupPort::default();
+    startup.enabled.set(true); // installer wrote the OS entry; config still says `false`
+    let uc = ManageSettingsUseCase::new(&repo, &startup);
+
+    let mut settings = uc.load().expect("load ok");
+    assert!(settings.launch_at_login);
+    settings.default_format = ImageFormat::Webp;
+    uc.update(settings.clone()).expect("update ok");
+    assert!(startup.enabled.get());
+    assert_eq!(startup.calls.get(), 0);
+
+    settings.launch_at_login = false;
+    uc.update(settings).expect("update ok");
+    assert!(!startup.enabled.get());
+}

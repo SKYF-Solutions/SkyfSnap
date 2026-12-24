@@ -19,11 +19,13 @@ use skyfsnap_adapters::post_hook::ShellPostActionHook;
 use skyfsnap_adapters::qr_decoder::PureRustQrDecoder;
 use skyfsnap_adapters::stitcher::PureRustScrollStitcher;
 use skyfsnap_application::error::AppResult;
+#[cfg(windows)]
+use skyfsnap_application::error::ApplicationError;
 use skyfsnap_application::ports::capture::EditorHooks;
 #[cfg(windows)]
 use skyfsnap_application::ports::capture::{ClipboardPort, ClockPort};
 use skyfsnap_application::ports::system::{
-    AliasRegistryPort, ConfigRepositoryPort, SettingsCallbacks, SettingsWindowPort,
+    AliasRegistryPort, SettingsCallbacks, SettingsWindowPort,
 };
 #[cfg(windows)]
 use skyfsnap_application::ports::utilities::{
@@ -45,6 +47,8 @@ use skyfsnap_application::use_cases::scroll_capture::{ScrollCaptureOutcome, Scro
 use skyfsnap_domain::action::{AppAction, LaunchCommand};
 #[cfg(windows)]
 use skyfsnap_domain::pii::detect_sensitive_regions;
+#[cfg(windows)]
+use skyfsnap_domain::settings::AppSettings;
 
 #[cfg(windows)]
 pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
@@ -96,7 +100,9 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
     let scroll_stitcher = PureRustScrollStitcher::new();
     let post_hook = Arc::new(ShellPostActionHook::new());
 
-    let initial_settings = config_repo.load_or_default().unwrap_or_default();
+    let initial_settings = ManageSettingsUseCase::new(config_repo.as_ref(), startup_mgr.as_ref())
+        .load()
+        .unwrap_or_default();
     let live_settings = Arc::new(RwLock::new(initial_settings));
 
     let capture_uc = CaptureRegionUseCase::new(
@@ -225,9 +231,35 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
             let repo_save = Arc::clone(&config_repo);
             let startup_save = Arc::clone(&startup_mgr);
             let live_save = Arc::clone(&live_settings);
-            let on_save_settings = Arc::new(move |updated| {
+            let on_save_settings = Arc::new(move |updated: AppSettings| {
                 let uc = ManageSettingsUseCase::new(repo_save.as_ref(), startup_save.as_ref());
-                let saved = uc.update(updated)?;
+                updated.validate()?;
+                let previous = live_save
+                    .read()
+                    .map(|g| g.hotkeys.clone())
+                    .unwrap_or_default();
+                let hotkeys_changed = previous != updated.hotkeys;
+                if hotkeys_changed {
+                    let failed =
+                        Win32TrayHost::reload_hotkeys(DEFAULT_WINDOW_CLASS, &updated.hotkeys)?;
+                    // Only a chord the user just picked blocks saving, not one that was already taken.
+                    if let Some(hk) = failed.iter().find(|hk| !previous.contains(hk)) {
+                        let _ = Win32TrayHost::reload_hotkeys(DEFAULT_WINDOW_CLASS, &previous);
+                        return Err(ApplicationError::TrayHost(format!(
+                            "{} đang bị ứng dụng khác dùng",
+                            hk.format()
+                        )));
+                    }
+                }
+                let saved = match uc.update(updated) {
+                    Ok(saved) => saved,
+                    Err(e) => {
+                        if hotkeys_changed {
+                            let _ = Win32TrayHost::reload_hotkeys(DEFAULT_WINDOW_CLASS, &previous);
+                        }
+                        return Err(e);
+                    }
+                };
                 if let Ok(mut guard) = live_save.write() {
                     *guard = saved.clone();
                 }
@@ -288,12 +320,12 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
                     Ok(CaptureOutcome::DelegatedScrollRegion(rect)) => {
                         match scroll_uc.execute_for_region(rect, 20) {
                             Ok(ScrollCaptureOutcome::Stitched { image, region, .. }) => {
-                                let _ = capture_uc.deliver_external_image(
+                                report_capture_error(capture_uc.deliver_external_image(
                                     image,
                                     region,
                                     &current_settings,
                                     build_editor_hooks(),
-                                );
+                                ));
                             }
                             Ok(ScrollCaptureOutcome::Cancelled) => {}
                             Err(e) => {
@@ -313,20 +345,27 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
                             AppAction::OpenSettings,
                         );
                     }
-                    _ => {}
+                    Err(e) => report_capture_error(Err(e)),
+                    Ok(_) => {}
                 }
             }
             AppAction::CaptureFullscreen => {
-                let _ = capture_uc
-                    .execute_fullscreen_with_hooks(&current_settings, build_editor_hooks());
+                report_capture_error(
+                    capture_uc
+                        .execute_fullscreen_with_hooks(&current_settings, build_editor_hooks()),
+                );
             }
             AppAction::CaptureActiveWindow => {
-                let _ = capture_uc
-                    .execute_active_window_with_hooks(&current_settings, build_editor_hooks());
+                report_capture_error(
+                    capture_uc
+                        .execute_active_window_with_hooks(&current_settings, build_editor_hooks()),
+                );
             }
             AppAction::CaptureLastRegion => {
-                let _ = capture_uc
-                    .execute_last_region_with_hooks(&current_settings, build_editor_hooks());
+                report_capture_error(
+                    capture_uc
+                        .execute_last_region_with_hooks(&current_settings, build_editor_hooks()),
+                );
             }
             AppAction::RecordRegion => match record_uc.execute_interactive(&current_settings) {
                 Ok(RecordOutcome::Recorded {
@@ -355,12 +394,12 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
                     region,
                     frames_captured: _,
                 }) => {
-                    let _ = capture_uc.deliver_external_image(
+                    report_capture_error(capture_uc.deliver_external_image(
                         image,
                         region,
                         &current_settings,
                         build_editor_hooks(),
-                    );
+                    ));
                 }
                 Ok(ScrollCaptureOutcome::Cancelled) => {}
                 Err(e) => {
@@ -419,6 +458,20 @@ fn handle_recorded_video(
         size_str
     );
     show_status_toast(title, &detail, Some(summary.output_path.clone()));
+}
+
+#[cfg(windows)]
+fn report_capture_error(res: AppResult<CaptureOutcome>) {
+    use skyfsnap_infra_win::toast_window::show_status_toast;
+    match res {
+        Ok(_) => {}
+        Err(ApplicationError::NoLastRegion) => show_status_toast(
+            "Chưa có vùng chụp trước đó",
+            "Hãy chụp một vùng trước, rồi mới dùng Chụp lại vùng cũ.",
+            None,
+        ),
+        Err(e) => show_status_toast("Lỗi chụp màn hình", &e.to_string(), None),
+    }
 }
 
 #[cfg(windows)]
@@ -515,7 +568,9 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
     let scroll_capturer = MacOsScrollCapturer::new();
     let scroll_stitcher = PureRustScrollStitcher::new();
 
-    let initial_settings = config_repo.load_or_default().unwrap_or_default();
+    let initial_settings = ManageSettingsUseCase::new(config_repo.as_ref(), startup_mgr.as_ref())
+        .load()
+        .unwrap_or_default();
     let live_settings = Arc::new(RwLock::new(initial_settings));
 
     let capture_uc = CaptureRegionUseCase::new(

@@ -487,6 +487,10 @@ pub struct FakeStartupPort {
 }
 
 impl StartupPort for FakeStartupPort {
+    fn is_launch_at_login_enabled(&self) -> AppResult<bool> {
+        Ok(self.enabled.get())
+    }
+
     fn set_launch_at_login(&self, enabled: bool) -> AppResult<()> {
         self.enabled.set(enabled);
         self.calls.set(self.calls.get() + 1);

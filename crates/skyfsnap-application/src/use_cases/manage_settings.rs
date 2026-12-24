@@ -27,7 +27,11 @@ where
     }
 
     pub fn load(&self) -> AppResult<AppSettings> {
-        let settings = self.config_repo.load_or_default()?;
+        let mut settings = self.config_repo.load_or_default()?;
+        // Installers register auto-start directly with the OS, so the OS state wins over the file.
+        if let Ok(enabled) = self.startup.is_launch_at_login_enabled() {
+            settings.launch_at_login = enabled;
+        }
         settings.validate()?;
         Ok(settings)
     }
@@ -36,7 +40,10 @@ where
     pub fn update(&self, updated: AppSettings) -> AppResult<AppSettings> {
         updated.validate()?;
         self.config_repo.save(&updated)?;
-        self.startup.set_launch_at_login(updated.launch_at_login)?;
+        // Only touch the OS entry on a real change, so an installer's entry is never repointed.
+        if self.startup.is_launch_at_login_enabled()? != updated.launch_at_login {
+            self.startup.set_launch_at_login(updated.launch_at_login)?;
+        }
         Ok(updated)
     }
 }

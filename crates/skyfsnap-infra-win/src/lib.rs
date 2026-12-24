@@ -26,6 +26,8 @@ pub mod scroll_win;
 #[cfg(windows)]
 pub mod settings_d2d;
 #[cfg(windows)]
+mod settings_view;
+#[cfg(windows)]
 pub mod single_instance;
 #[cfg(windows)]
 pub mod startup_registry;

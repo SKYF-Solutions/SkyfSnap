@@ -5,7 +5,7 @@
 <h1 align="center">SkyfSnap (<code>ss</code>)</h1>
 
 <p align="center">
-  <strong>Ultra-fast, ultra-lightweight native screenshot &amp; screen-recording tool for Windows 10/11 &amp; macOS 12.3+</strong><br/>
+  <strong>Ultra-fast, ultra-lightweight native screenshot &amp; screen-recording tool for Windows 10/11</strong> (macOS version in development)<br/>
   Built with strict <strong>Clean Architecture</strong> in <strong>Rust + Native OS APIs</strong> — <em>0 MB FFmpeg &bull; 0 Electron / WebView</em>
 </p>
 

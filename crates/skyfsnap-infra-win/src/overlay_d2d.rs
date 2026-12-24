@@ -14,12 +14,14 @@ use skyfsnap_domain::image::{find_window_at_point, CapturedDesktop, OverlaySelec
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D1_ALPHA_MODE_IGNORE, D2D1_COLOR_F, D2D1_PIXEL_FORMAT, D2D_POINT_2F, D2D_RECT_F, D2D_SIZE_U,
+    D2D1_ALPHA_MODE_IGNORE, D2D1_COLOR_F, D2D1_GRADIENT_STOP, D2D1_PIXEL_FORMAT, D2D_POINT_2F,
+    D2D_RECT_F, D2D_SIZE_U,
 };
 use windows::Win32::Graphics::Direct2D::{
-    D2D1CreateFactory, ID2D1Bitmap, ID2D1Factory, ID2D1HwndRenderTarget, ID2D1SolidColorBrush,
-    D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, D2D1_BITMAP_PROPERTIES,
-    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_HWND_RENDER_TARGET_PROPERTIES,
+    D2D1CreateFactory, ID2D1Bitmap, ID2D1Factory, ID2D1HwndRenderTarget, ID2D1LinearGradientBrush,
+    ID2D1SolidColorBrush, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR, D2D1_BITMAP_PROPERTIES,
+    D2D1_EXTEND_MODE_CLAMP, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_GAMMA_2_2,
+    D2D1_HWND_RENDER_TARGET_PROPERTIES, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES,
     D2D1_PRESENT_OPTIONS_NONE, D2D1_RENDER_TARGET_PROPERTIES, D2D1_ROUNDED_RECT,
 };
 use windows::Win32::Graphics::DirectWrite::{
@@ -75,12 +77,21 @@ impl OverlayMode {
         }
     }
 
-    fn accent_rgb(self) -> (f32, f32, f32) {
+    const ALL: [Self; 4] = [
+        Self::Capture,
+        Self::RecordVideo,
+        Self::ScrollCapture,
+        Self::Ocr,
+    ];
+
+    /// Vivid three-stop gradient identifying the mode. Saturated enough to stand out on both
+    /// white and black content; the last two stops also carry white text.
+    fn gradient_rgb(self) -> [u32; 3] {
         match self {
-            Self::Capture => (0.01, 0.52, 0.80),       // Sky blue
-            Self::RecordVideo => (0.88, 0.14, 0.28),   // Rose red
-            Self::ScrollCapture => (0.35, 0.32, 0.88), // Indigo
-            Self::Ocr => (0.04, 0.65, 0.45),           // Emerald
+            Self::Capture => [0x22D3EE, 0x8B5CF6, 0xEC4899], // Cyan, violet, pink
+            Self::RecordVideo => [0xFB923C, 0xEF4444, 0xDB2777], // Orange, red, magenta
+            Self::ScrollCapture => [0x38BDF8, 0x6366F1, 0xA855F7], // Sky, indigo, purple
+            Self::Ocr => [0xA3E635, 0x059669, 0x0891B2],     // Lime, emerald, teal
         }
     }
 
@@ -101,11 +112,16 @@ enum TopPillHit {
     OpenSettings,
 }
 
+/// Per-mode gradient brushes: `frame` spans all stops, `solid` only those readable under white text.
+struct ModeBrushes {
+    frame: ID2D1LinearGradientBrush,
+    solid: ID2D1LinearGradientBrush,
+}
+
 struct OverlayResources {
     render_target: ID2D1HwndRenderTarget,
     desktop_bitmap: ID2D1Bitmap,
     dim_brush: ID2D1SolidColorBrush,
-    cyan_brush: ID2D1SolidColorBrush,
     white_brush: ID2D1SolidColorBrush,
     dark_hud_brush: ID2D1SolidColorBrush,
     swatch_brush: ID2D1SolidColorBrush,
@@ -113,7 +129,7 @@ struct OverlayResources {
     bar_border_brush: ID2D1SolidColorBrush,
     pill_hover_brush: ID2D1SolidColorBrush,
     pill_text_brush: ID2D1SolidColorBrush,
-    accent_brush: ID2D1SolidColorBrush,
+    mode_brushes: [ModeBrushes; 4],
     text_format: IDWriteTextFormat,
     pill_font: IDWriteTextFormat,
 }
@@ -333,7 +349,6 @@ fn create_d2d_resources(
     .map_err(|e| ApplicationError::Overlay(format!("CreateBitmap: {e}")))?;
 
     let dim_brush = make_brush(&render_target, 0.0, 0.0, 0.0, 0.44)?;
-    let cyan_brush = make_brush(&render_target, 0.0, 0.83, 1.0, 1.0)?;
     let white_brush = make_brush(&render_target, 1.0, 1.0, 1.0, 1.0)?;
     let dark_hud_brush = make_brush(&render_target, 0.08, 0.09, 0.12, 0.90)?;
     let swatch_brush = make_brush(&render_target, 1.0, 1.0, 1.0, 1.0)?;
@@ -341,7 +356,12 @@ fn create_d2d_resources(
     let bar_border_brush = make_brush(&render_target, 0.80, 0.85, 0.91, 1.0)?;
     let pill_hover_brush = make_brush(&render_target, 0.91, 0.94, 0.98, 1.0)?;
     let pill_text_brush = make_brush(&render_target, 0.08, 0.12, 0.20, 1.0)?;
-    let accent_brush = make_brush(&render_target, 0.01, 0.52, 0.80, 1.0)?;
+    let mode_brushes = [
+        make_mode_brushes(&render_target, OverlayMode::ALL[0])?,
+        make_mode_brushes(&render_target, OverlayMode::ALL[1])?,
+        make_mode_brushes(&render_target, OverlayMode::ALL[2])?,
+        make_mode_brushes(&render_target, OverlayMode::ALL[3])?,
+    ];
 
     // SAFETY: Creates DirectWrite text format for crisp DPI-exact HUD typography.
     let dwrite: IDWriteFactory = unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED) }
@@ -377,7 +397,6 @@ fn create_d2d_resources(
         render_target,
         desktop_bitmap,
         dim_brush,
-        cyan_brush,
         white_brush,
         dark_hud_brush,
         swatch_brush,
@@ -385,7 +404,7 @@ fn create_d2d_resources(
         bar_border_brush,
         pill_hover_brush,
         pill_text_brush,
-        accent_brush,
+        mode_brushes,
         text_format,
         pill_font,
     })
@@ -473,6 +492,67 @@ fn hit_top_bar(state: &OverlayState<'_>, pt: Point) -> (bool, Option<TopPillHit>
         .find(|(r, _, _)| x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
         .map(|(_, h, _)| h);
     (true, hit)
+}
+
+fn make_gradient(
+    rt: &ID2D1HwndRenderTarget,
+    colors: &[u32],
+) -> AppResult<ID2D1LinearGradientBrush> {
+    let last = (colors.len().max(2) - 1) as f32;
+    let channel = |rgb: u32, shift: u32| ((rgb >> shift) & 0xFF) as f32 / 255.0;
+    let stops: Vec<D2D1_GRADIENT_STOP> = colors
+        .iter()
+        .enumerate()
+        .map(|(i, &rgb)| D2D1_GRADIENT_STOP {
+            position: i as f32 / last,
+            color: D2D1_COLOR_F {
+                r: channel(rgb, 16),
+                g: channel(rgb, 8),
+                b: channel(rgb, 0),
+                a: 1.0,
+            },
+        })
+        .collect();
+    let fail = |e| ApplicationError::Overlay(format!("CreateLinearGradientBrush: {e}"));
+    // SAFETY: Creates gradient resources on a valid render target; `stops` outlives the call.
+    unsafe {
+        let collection = rt
+            .CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)
+            .map_err(fail)?;
+        rt.CreateLinearGradientBrush(
+            &D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES::default(),
+            None,
+            &collection,
+        )
+        .map_err(fail)
+    }
+}
+
+fn make_mode_brushes(rt: &ID2D1HwndRenderTarget, mode: OverlayMode) -> AppResult<ModeBrushes> {
+    let colors = mode.gradient_rgb();
+    Ok(ModeBrushes {
+        frame: make_gradient(rt, &colors)?,
+        solid: make_gradient(rt, &colors[1..])?,
+    })
+}
+
+/// Stretches a gradient diagonally across `r`.
+fn aim_gradient(brush: &ID2D1LinearGradientBrush, r: &D2D_RECT_F) {
+    // SAFETY: Plain setters on a live brush.
+    unsafe {
+        brush.SetStartPoint(D2D_POINT_2F {
+            x: r.left,
+            y: r.top,
+        });
+        brush.SetEndPoint(D2D_POINT_2F {
+            x: r.right,
+            y: r.bottom,
+        });
+    }
+}
+
+fn mode_brushes<'s>(state: &'s OverlayState<'_>) -> &'s ModeBrushes {
+    &state.gfx.mode_brushes[state.mode as usize]
 }
 
 fn make_brush(
@@ -770,35 +850,17 @@ unsafe fn render_overlay_frame(state: &OverlayState<'_>) {
                 &state.gfx.dim_brush,
             );
 
-            // Crisp mode-colored selection outline (Blue=Capture, Red=Video, Indigo=Scroll, Green=OCR)
-            let (ar, ag, ab) = state.mode.accent_rgb();
-            state.gfx.accent_brush.SetColor(&D2D1_COLOR_F {
-                r: ar,
-                g: ag,
-                b: ab,
-                a: 1.0,
-            });
-            rt.DrawRectangle(
-                &D2D_RECT_F {
-                    left: l + 1.0,
-                    top: t + 1.0,
-                    right: (r - 1.0).max(l + 1.0),
-                    bottom: (b - 1.0).max(t + 1.0),
-                },
-                &state.gfx.accent_brush,
-                2.5,
-                None,
-            );
+            draw_viewfinder_frame(state, l, t, r, b, w, h);
 
             // Dimension + mode badge above (or inside top-left of) selection
             let s = state.ui_scale;
             let badge_w = 164.0 * s;
             let badge_h = 26.0 * s;
             let badge_x = l.min((w - badge_w).max(0.0));
-            let badge_y = if t >= badge_h + 6.0 * s {
-                t - badge_h - 6.0 * s
+            let badge_y = if t >= badge_h + 13.0 * s {
+                t - badge_h - 13.0 * s
             } else {
-                t + 6.0 * s
+                t + 13.0 * s
             };
             let badge_rect = D2D_RECT_F {
                 left: badge_x,
@@ -814,15 +876,33 @@ unsafe fn render_overlay_frame(state: &OverlayState<'_>) {
                 },
                 &state.gfx.dark_hud_brush,
             );
-            let dim_label = format!("{} • {} × {}", state.mode.tag(), sel.width, sel.height);
+            let dot = 8.0 * s;
+            let dot_top = badge_y + (badge_h - dot) * 0.5;
+            let dot_rect = D2D_RECT_F {
+                left: badge_x + 10.0 * s,
+                top: dot_top,
+                right: badge_x + 10.0 * s + dot,
+                bottom: dot_top + dot,
+            };
+            let dot_brush = &mode_brushes(state).solid;
+            aim_gradient(dot_brush, &dot_rect);
+            rt.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: dot_rect,
+                    radiusX: dot * 0.5,
+                    radiusY: dot * 0.5,
+                },
+                dot_brush,
+            );
+            let dim_label = format!("{} {} × {}", state.mode.tag(), sel.width, sel.height);
             draw_hud_text(
                 rt,
                 &state.gfx.text_format,
                 &state.gfx.white_brush,
                 &dim_label,
                 D2D_RECT_F {
-                    left: badge_x + 8.0 * s,
-                    top: badge_y + 4.0 * s,
+                    left: badge_x + 25.0 * s,
+                    top: badge_y + 5.5 * s,
                     right: badge_x + badge_w - 4.0 * s,
                     bottom: badge_y + badge_h,
                 },
@@ -843,6 +923,98 @@ unsafe fn render_overlay_frame(state: &OverlayState<'_>) {
         }
 
         let _ = rt.EndDraw(None, None);
+    }
+}
+
+/// Viewfinder frame in the mode's gradient: a glowing line with bold corner brackets, drawn just
+/// outside the selection so it never covers captured pixels (pulled inside only at the desktop edges).
+unsafe fn draw_viewfinder_frame(
+    state: &OverlayState<'_>,
+    l: f32,
+    t: f32,
+    r: f32,
+    b: f32,
+    screen_w: f32,
+    screen_h: f32,
+) {
+    let rt = &state.gfx.render_target;
+    let s = state.ui_scale;
+    let hair = (2.0 * s).round();
+    let thick = (5.0 * s).round();
+    let reach = thick + (3.0 * s).round();
+    let brush = &mode_brushes(state).frame;
+
+    let x0 = (l - reach).max(0.0);
+    let y0 = (t - reach).max(0.0);
+    let x1 = (r + reach).min(screen_w);
+    let y1 = (b + reach).min(screen_h);
+    aim_gradient(
+        brush,
+        &D2D_RECT_F {
+            left: x0,
+            top: y0,
+            right: x1,
+            bottom: y1,
+        },
+    );
+    let arm_x = (26.0 * s).min((x1 - x0) / 3.0).round();
+    let arm_y = (26.0 * s).min((y1 - y0) / 3.0).round();
+
+    // SAFETY: Fills solid rectangles inside the caller's active D2D frame.
+    unsafe {
+        let fill = |xa: f32, ya: f32, xb: f32, yb: f32| {
+            rt.FillRectangle(
+                &D2D_RECT_F {
+                    left: xa.min(xb),
+                    top: ya.min(yb),
+                    right: xa.max(xb),
+                    bottom: ya.max(yb),
+                },
+                brush,
+            );
+        };
+
+        // Soft glow fading outwards from the selection edge
+        for (step, opacity) in [(5.0, 0.10), (3.5, 0.14), (2.0, 0.20)] {
+            let spread = hair + step * s;
+            brush.SetOpacity(opacity);
+            rt.DrawRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: D2D_RECT_F {
+                        left: l - spread * 0.5,
+                        top: t - spread * 0.5,
+                        right: r + spread * 0.5,
+                        bottom: b + spread * 0.5,
+                    },
+                    radiusX: spread * 0.5,
+                    radiusY: spread * 0.5,
+                },
+                brush,
+                spread,
+                None,
+            );
+        }
+        brush.SetOpacity(1.0);
+
+        // Line hugging the selection edge
+        let (hx0, hy0) = ((l - hair).max(0.0), (t - hair).max(0.0));
+        let (hx1, hy1) = ((r + hair).min(screen_w), (b + hair).min(screen_h));
+        fill(hx0, hy0, hx1, hy0 + hair);
+        fill(hx0, hy1 - hair, hx1, hy1);
+        fill(hx0, hy0, hx0 + hair, hy1);
+        fill(hx1 - hair, hy0, hx1, hy1);
+
+        // Corner brackets; `dx`/`dy` point from each corner towards the selection centre.
+        for (cx, cy, dx, dy) in [
+            (x0, y0, 1.0, 1.0),
+            (x1, y0, -1.0, 1.0),
+            (x0, y1, 1.0, -1.0),
+            (x1, y1, -1.0, -1.0),
+        ] {
+            let inner_y = cy + dy * thick;
+            fill(cx, cy, cx + dx * arm_x, inner_y);
+            fill(cx, inner_y, cx + dx * thick, cy + dy * arm_y);
+        }
     }
 }
 
@@ -889,14 +1061,9 @@ unsafe fn draw_unified_top_bar(state: &OverlayState<'_>) {
             };
 
             if is_active {
-                let (ar, ag, ab) = state.mode.accent_rgb();
-                state.gfx.accent_brush.SetColor(&D2D1_COLOR_F {
-                    r: ar,
-                    g: ag,
-                    b: ab,
-                    a: 1.0,
-                });
-                rt.FillRoundedRectangle(&rr, &state.gfx.accent_brush);
+                let brush = &mode_brushes(state).solid;
+                aim_gradient(brush, &rect);
+                rt.FillRoundedRectangle(&rr, brush);
             } else if is_hovered {
                 rt.FillRoundedRectangle(&rr, &state.gfx.pill_hover_brush);
             }
@@ -926,11 +1093,12 @@ unsafe fn draw_magnifier_loupe(state: &OverlayState<'_>, screen_w: f32, screen_h
     let rt = &state.gfx.render_target;
     const GRID: i32 = 11;
     const HALF: i32 = GRID / 2;
-    const ZOOM: f32 = 12.0;
-    const LOUPE_SIZE: f32 = (GRID as f32) * ZOOM; // 132px
-    const INFO_H: f32 = 46.0;
-    const TOTAL_W: f32 = LOUPE_SIZE;
-    const TOTAL_H: f32 = LOUPE_SIZE + INFO_H;
+    // Everything scales with the HUD font so the text always fits its box
+    let s = state.ui_scale;
+    let zoom = (12.0 * s).round();
+    let loupe_size = GRID as f32 * zoom;
+    let total_w = loupe_size;
+    let total_h = loupe_size + 46.0 * s;
 
     let cx = state.cursor_local.x as f32;
     let cy = state.cursor_local.y as f32;
@@ -938,11 +1106,11 @@ unsafe fn draw_magnifier_loupe(state: &OverlayState<'_>, screen_w: f32, screen_h
     // Position loupe offset from cursor, flipping automatically near right/bottom edges
     let mut lx = cx + 22.0;
     let mut ly = cy + 22.0;
-    if lx + TOTAL_W + 8.0 > screen_w {
-        lx = (cx - TOTAL_W - 22.0).max(8.0);
+    if lx + total_w + 8.0 > screen_w {
+        lx = (cx - total_w - 22.0).max(8.0);
     }
-    if ly + TOTAL_H + 8.0 > screen_h {
-        ly = (cy - TOTAL_H - 22.0).max(8.0);
+    if ly + total_h + 8.0 > screen_h {
+        ly = (cy - total_h - 22.0).max(8.0);
     }
 
     let src_left = (state.cursor_local.x - HALF)
@@ -958,8 +1126,8 @@ unsafe fn draw_magnifier_loupe(state: &OverlayState<'_>, screen_w: f32, screen_h
     let dst_rect = D2D_RECT_F {
         left: lx,
         top: ly,
-        right: lx + LOUPE_SIZE,
-        bottom: ly + LOUPE_SIZE,
+        right: lx + loupe_size,
+        bottom: ly + loupe_size,
     };
 
     // SAFETY: Draws zoomed nearest-neighbor pixel grid and HUD text inside active D2D frame.
@@ -973,65 +1141,69 @@ unsafe fn draw_magnifier_loupe(state: &OverlayState<'_>, screen_w: f32, screen_h
         );
 
         // Center pixel crosshair & highlight box
-        let mid_x = lx + (HALF as f32) * ZOOM;
-        let mid_y = ly + (HALF as f32) * ZOOM;
-        rt.DrawLine(
-            D2D_POINT_2F {
-                x: lx,
-                y: mid_y + ZOOM * 0.5,
-            },
-            D2D_POINT_2F {
-                x: lx + LOUPE_SIZE,
-                y: mid_y + ZOOM * 0.5,
-            },
-            &state.gfx.cyan_brush,
-            1.0,
-            None,
-        );
-        rt.DrawLine(
-            D2D_POINT_2F {
-                x: mid_x + ZOOM * 0.5,
-                y: ly,
-            },
-            D2D_POINT_2F {
-                x: mid_x + ZOOM * 0.5,
-                y: ly + LOUPE_SIZE,
-            },
-            &state.gfx.cyan_brush,
-            1.0,
-            None,
-        );
-        rt.DrawRectangle(
-            &D2D_RECT_F {
-                left: mid_x,
-                top: mid_y,
-                right: mid_x + ZOOM,
-                bottom: mid_y + ZOOM,
-            },
-            &state.gfx.white_brush,
-            1.5,
-            None,
-        );
+        let mid_x = lx + (HALF as f32) * zoom;
+        let mid_y = ly + (HALF as f32) * zoom;
+        // Lines stop at the centre cell so the sampled pixel stays unobstructed
+        let (line_x, line_y) = (mid_x + zoom * 0.5, mid_y + zoom * 0.5);
+        for (brush, half) in [(&state.gfx.dim_brush, 1.5), (&state.gfx.white_brush, 0.5)] {
+            for (left, top, right, bottom) in [
+                (lx, line_y - half, mid_x - 2.0, line_y + half),
+                (
+                    mid_x + zoom + 2.0,
+                    line_y - half,
+                    lx + loupe_size,
+                    line_y + half,
+                ),
+                (line_x - half, ly, line_x + half, mid_y - 2.0),
+                (
+                    line_x - half,
+                    mid_y + zoom + 2.0,
+                    line_x + half,
+                    ly + loupe_size,
+                ),
+            ] {
+                rt.FillRectangle(
+                    &D2D_RECT_F {
+                        left,
+                        top,
+                        right,
+                        bottom,
+                    },
+                    brush,
+                );
+            }
+        }
+        for (brush, grow) in [(&state.gfx.dim_brush, 1.5), (&state.gfx.white_brush, 0.5)] {
+            rt.DrawRectangle(
+                &D2D_RECT_F {
+                    left: mid_x - grow,
+                    top: mid_y - grow,
+                    right: mid_x + zoom + grow,
+                    bottom: mid_y + zoom + grow,
+                },
+                brush,
+                1.0,
+                None,
+            );
+        }
 
         // Outer border around loupe + info footer
         let info_rect = D2D_RECT_F {
             left: lx,
-            top: ly + LOUPE_SIZE,
-            right: lx + TOTAL_W,
-            bottom: ly + TOTAL_H,
+            top: ly + loupe_size,
+            right: lx + total_w,
+            bottom: ly + total_h,
         };
         rt.FillRectangle(&info_rect, &state.gfx.dark_hud_brush);
-        rt.DrawRectangle(
-            &D2D_RECT_F {
-                left: lx,
-                top: ly,
-                right: lx + TOTAL_W,
-                bottom: ly + TOTAL_H,
-            },
-            &state.gfx.cyan_brush,
-            1.5,
-            None,
-        );
+        let border = D2D_RECT_F {
+            left: lx,
+            top: ly,
+            right: lx + total_w,
+            bottom: ly + total_h,
+        };
+        let border_brush = &mode_brushes(state).frame;
+        aim_gradient(border_brush, &border);
+        rt.DrawRectangle(&border, border_brush, 2.0, None);
 
         // Color swatch + HEX + hint
         let color = sample_cursor_color(state);
@@ -1042,10 +1214,10 @@ unsafe fn draw_magnifier_loupe(state: &OverlayState<'_>, screen_w: f32, screen_h
             a: 1.0,
         });
         let swatch_rect = D2D_RECT_F {
-            left: lx + 8.0,
-            top: ly + LOUPE_SIZE + 7.0,
-            right: lx + 20.0,
-            bottom: ly + LOUPE_SIZE + 19.0,
+            left: lx + 8.0 * s,
+            top: ly + loupe_size + 7.0 * s,
+            right: lx + 20.0 * s,
+            bottom: ly + loupe_size + 19.0 * s,
         };
         rt.FillRectangle(&swatch_rect, &state.gfx.swatch_brush);
         rt.DrawRectangle(&swatch_rect, &state.gfx.white_brush, 1.0, None);
@@ -1057,10 +1229,10 @@ unsafe fn draw_magnifier_loupe(state: &OverlayState<'_>, screen_w: f32, screen_h
             &state.gfx.white_brush,
             &hex_line,
             D2D_RECT_F {
-                left: lx + 26.0,
-                top: ly + LOUPE_SIZE + 5.0,
-                right: lx + TOTAL_W - 4.0,
-                bottom: ly + LOUPE_SIZE + 24.0,
+                left: lx + 26.0 * s,
+                top: ly + loupe_size + 5.0 * s,
+                right: lx + total_w - 4.0 * s,
+                bottom: ly + loupe_size + 24.0 * s,
             },
         );
 
@@ -1072,13 +1244,13 @@ unsafe fn draw_magnifier_loupe(state: &OverlayState<'_>, screen_w: f32, screen_h
         draw_hud_text(
             rt,
             &state.gfx.text_format,
-            &state.gfx.cyan_brush,
+            &state.gfx.white_brush,
             &coord_line,
             D2D_RECT_F {
-                left: lx + 8.0,
-                top: ly + LOUPE_SIZE + 24.0,
-                right: lx + TOTAL_W - 4.0,
-                bottom: ly + TOTAL_H - 2.0,
+                left: lx + 8.0 * s,
+                top: ly + loupe_size + 24.0 * s,
+                right: lx + total_w - 4.0 * s,
+                bottom: ly + total_h - 2.0 * s,
             },
         );
     }

@@ -7,7 +7,7 @@ use skyfsnap_application::error::{AppResult, ApplicationError};
 use skyfsnap_application::ports::system::ConfigRepositoryPort;
 use skyfsnap_domain::action::AppAction;
 use skyfsnap_domain::beautifier::BackgroundPreset;
-use skyfsnap_domain::hotkey::HotkeyBinding;
+use skyfsnap_domain::hotkey::{default_hotkeys, HotkeyBinding};
 use skyfsnap_domain::recording::VideoPreset;
 use skyfsnap_domain::settings::{AppSettings, AppTheme, FilenameTemplate, ImageFormat};
 
@@ -124,18 +124,18 @@ impl IniConfigRepository {
             ));
         }
         for hk in &settings.hotkeys {
-            let key_name = match hk.action {
-                AppAction::CaptureRegion => "hotkey_capture",
-                AppAction::CaptureLastRegion => "hotkey_last",
-                AppAction::CaptureFullscreen => "hotkey_fullscreen",
-                AppAction::CaptureActiveWindow => "hotkey_window",
-                AppAction::RecordRegion => "hotkey_record",
-                AppAction::PinClipboard => "hotkey_pin",
-                AppAction::OcrRegion => "hotkey_ocr",
-                AppAction::CaptureScrolling => "hotkey_scroll",
-                _ => continue,
+            let Some(key_name) = hotkey_key_name(hk.action) else {
+                continue;
             };
             out.push_str(&format!("{key_name}={}\n", hk.format()));
+        }
+        // Keep deliberately disabled shortcuts disabled after a reload.
+        for def in default_hotkeys() {
+            if !settings.hotkeys.iter().any(|hk| hk.action == def.action) {
+                if let Some(key_name) = hotkey_key_name(def.action) {
+                    out.push_str(&format!("{key_name}=none\n"));
+                }
+            }
         }
         out
     }
@@ -143,6 +143,7 @@ impl IniConfigRepository {
     pub fn parse(input: &str) -> AppSettings {
         let mut settings = default_os_settings();
         let mut parsed_hotkeys: Vec<HotkeyBinding> = Vec::new();
+        let mut disabled_hotkeys: Vec<&str> = Vec::new();
         let mut next_id = 1;
 
         for line in input.lines() {
@@ -156,6 +157,9 @@ impl IniConfigRepository {
             let k = k.trim();
             let v = v.trim();
             match k {
+                _ if k.starts_with("hotkey_") && v.eq_ignore_ascii_case("none") => {
+                    disabled_hotkeys.push(k);
+                }
                 "save_dir" if !v.is_empty() => settings.save_dir = PathBuf::from(v),
                 "filename_template" => {
                     if let Ok(tpl) = FilenameTemplate::new(v) {
@@ -304,9 +308,22 @@ impl IniConfigRepository {
             }
         }
 
-        if !parsed_hotkeys.is_empty() {
-            settings.hotkeys = parsed_hotkeys;
+        // Actions missing from the file (e.g. written by an older version) get their default
+        // chord, unless disabled with `none` or the chord is already taken.
+        let configured = parsed_hotkeys.clone();
+        for def in default_hotkeys() {
+            let disabled =
+                hotkey_key_name(def.action).is_some_and(|n| disabled_hotkeys.contains(&n));
+            let has_binding = configured.iter().any(|hk| hk.action == def.action);
+            let chord_taken = parsed_hotkeys
+                .iter()
+                .any(|hk| hk.modifiers == def.modifiers && hk.key == def.key);
+            if !disabled && !has_binding && !chord_taken {
+                parsed_hotkeys.push(HotkeyBinding { id: next_id, ..def });
+                next_id += 1;
+            }
         }
+        settings.hotkeys = parsed_hotkeys;
         settings
     }
 }
@@ -337,6 +354,20 @@ impl ConfigRepositoryPort for IniConfigRepository {
             ApplicationError::ConfigIo(format!("failed to write '{}': {e}", self.path.display()))
         })
     }
+}
+
+fn hotkey_key_name(action: AppAction) -> Option<&'static str> {
+    Some(match action {
+        AppAction::CaptureRegion => "hotkey_capture",
+        AppAction::CaptureLastRegion => "hotkey_last",
+        AppAction::CaptureFullscreen => "hotkey_fullscreen",
+        AppAction::CaptureActiveWindow => "hotkey_window",
+        AppAction::RecordRegion => "hotkey_record",
+        AppAction::PinClipboard => "hotkey_pin",
+        AppAction::OcrRegion => "hotkey_ocr",
+        AppAction::CaptureScrolling => "hotkey_scroll",
+        _ => return None,
+    })
 }
 
 fn push_hotkey(list: &mut Vec<HotkeyBinding>, next_id: &mut i32, action: AppAction, raw: &str) {

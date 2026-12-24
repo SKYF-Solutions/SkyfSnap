@@ -5,6 +5,7 @@ use std::fs;
 
 use skyfsnap_adapters::config_ini::IniConfigRepository;
 use skyfsnap_application::ports::system::ConfigRepositoryPort;
+use skyfsnap_domain::action::AppAction;
 use skyfsnap_domain::settings::{AppSettings, ImageFormat};
 
 #[test]
@@ -55,6 +56,37 @@ hotkey_record=INVALID_CHORD
         parsed.filename_template.as_str(),
         "skyfSnap_{YYYY-MM-DD}_{HH-mm-ss}"
     );
-    assert_eq!(parsed.hotkeys.len(), 1);
     assert_eq!(parsed.hotkeys[0].format(), "Ctrl+Alt+S");
+    // Invalid chord falls back to the default binding instead of silently disabling the action
+    assert_eq!(chords(&parsed, AppAction::RecordRegion), ["Ctrl+Shift+R"]);
+}
+
+fn chords(settings: &AppSettings, action: AppAction) -> Vec<String> {
+    settings
+        .hotkeys
+        .iter()
+        .filter(|hk| hk.action == action)
+        .map(|hk| hk.format())
+        .collect()
+}
+
+#[test]
+fn missing_hotkey_gets_default_without_stealing_a_used_chord() {
+    let old = IniConfigRepository::parse("hotkey_capture=Alt+A\nhotkey_record=Ctrl+Shift+R\n");
+    assert_eq!(chords(&old, AppAction::CaptureRegion), ["Alt+A"]);
+    assert_eq!(chords(&old, AppAction::CaptureScrolling), ["Ctrl+Shift+S"]);
+    assert!(old.validate().is_ok());
+
+    let taken = IniConfigRepository::parse("hotkey_capture=Ctrl+Shift+S\n");
+    assert!(chords(&taken, AppAction::CaptureScrolling).is_empty());
+    assert!(taken.validate().is_ok());
+}
+
+#[test]
+fn hotkey_disabled_with_none_stays_disabled_after_roundtrip() {
+    let parsed = IniConfigRepository::parse("hotkey_pin=none\n");
+    assert!(chords(&parsed, AppAction::PinClipboard).is_empty());
+    let again = IniConfigRepository::parse(&IniConfigRepository::serialize(&parsed));
+    assert!(chords(&again, AppAction::PinClipboard).is_empty());
+    assert_eq!(again.hotkeys.len(), parsed.hotkeys.len());
 }

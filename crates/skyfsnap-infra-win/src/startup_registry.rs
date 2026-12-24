@@ -3,9 +3,10 @@
 use skyfsnap_application::error::{AppResult, ApplicationError};
 use skyfsnap_application::ports::system::StartupPort;
 use windows::core::PCWSTR;
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
-    KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ,
+    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegGetValueW, RegSetValueExW, HKEY,
+    HKEY_CURRENT_USER, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SZ, RRF_RT_REG_SZ,
 };
 
 use crate::encode_wide;
@@ -23,6 +24,32 @@ impl Win32StartupManager {
 }
 
 impl StartupPort for Win32StartupManager {
+    fn is_launch_at_login_enabled(&self) -> AppResult<bool> {
+        let subkey_wide = encode_wide(RUN_SUBKEY);
+        let name_wide = encode_wide(VALUE_NAME);
+        // SAFETY: Existence probe only; both strings are NUL-terminated and no buffers are written.
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                PCWSTR(subkey_wide.as_ptr()),
+                PCWSTR(name_wide.as_ptr()),
+                RRF_RT_REG_SZ,
+                None,
+                None,
+                None,
+            )
+        };
+        if status == ERROR_SUCCESS {
+            Ok(true)
+        } else if status == ERROR_FILE_NOT_FOUND {
+            Ok(false)
+        } else {
+            Err(ApplicationError::ConfigIo(format!(
+                "RegGetValueW(Run) failed: {status:?}"
+            )))
+        }
+    }
+
     fn set_launch_at_login(&self, enabled: bool) -> AppResult<()> {
         let subkey_wide = encode_wide(RUN_SUBKEY);
         let mut hkey = HKEY::default();

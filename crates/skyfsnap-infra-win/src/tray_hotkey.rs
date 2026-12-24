@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+use std::sync::Mutex;
 
 use skyfsnap_application::error::{AppResult, ApplicationError};
 use skyfsnap_application::ports::system::{ActionCallback, TrayHostPort};
@@ -15,6 +16,7 @@ use windows::Win32::Graphics::Gdi::{
     DIB_RGB_COLORS, HBITMAP, HGDIOBJ,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::{GetStartupInfoW, STARTF_USESHOWWINDOW, STARTUPINFOW};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL,
     MOD_NOREPEAT, MOD_SHIFT, MOD_WIN, VK_CONTROL, VK_F1, VK_F10, VK_F11, VK_F12, VK_F2, VK_F3,
@@ -25,11 +27,12 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CallNextHookEx, CreateIconIndirect, CreatePopupMenu, CreateWindowExW,
-    DefWindowProcW, DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos,
-    GetMessageW, PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW,
-    SetForegroundWindow, SetWindowsHookExW, TrackPopupMenu, TranslateMessage, UnhookWindowsHookEx,
-    UnregisterClassW, HHOOK, HICON, HMENU, ICONINFO, KBDLLHOOKSTRUCT, MF_SEPARATOR, MF_STRING, MSG,
-    TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RIGHTBUTTON, WH_KEYBOARD_LL, WM_APP, WM_COMMAND,
+    DefWindowProcW, DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, FindWindowW,
+    GetCursorPos, GetMessageW, PostMessageW, PostQuitMessage, RegisterClassW,
+    RegisterWindowMessageW, SendMessageTimeoutW, SetForegroundWindow, SetWindowsHookExW,
+    ShowWindow, TrackPopupMenu, TranslateMessage, UnhookWindowsHookEx, UnregisterClassW, HHOOK,
+    HICON, HMENU, ICONINFO, KBDLLHOOKSTRUCT, MF_SEPARATOR, MF_STRING, MSG, SMTO_NORMAL, SW_HIDE,
+    SW_SHOW, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RIGHTBUTTON, WH_KEYBOARD_LL, WM_APP, WM_COMMAND,
     WM_DESTROY, WM_HOTKEY, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONUP, WM_RBUTTONUP, WM_SYSKEYDOWN,
     WM_SYSKEYUP, WNDCLASSW, WS_OVERLAPPED,
 };
@@ -39,6 +42,8 @@ use crate::load_app_icon;
 use crate::single_instance::{DEFAULT_WINDOW_CLASS, WM_APP_TRIGGER_ACTION};
 
 const WM_TRAY_CALLBACK: u32 = WM_APP + 1;
+/// Asks the tray thread (sole owner of global hotkeys) to apply `HOTKEY_RELOAD.pending`.
+const WM_APP_RELOAD_HOTKEYS: u32 = WM_APP + 102;
 const TRAY_UID: u32 = 1;
 
 const MENU_CAPTURE_REGION: usize = 1001;
@@ -52,7 +57,6 @@ const MENU_SETTINGS: usize = 1006;
 const MENU_QUIT: usize = 1007;
 
 struct EventLoopState<'a> {
-    hotkeys: Vec<HotkeyBinding>,
     taskbar_created_msg: u32,
     tray_icon: HICON,
     on_action: ActionCallback<'a>,
@@ -60,7 +64,18 @@ struct EventLoopState<'a> {
 
 thread_local! {
     static ACTIVE_STATE: RefCell<Option<*mut EventLoopState<'static>>> = const { RefCell::new(None) };
+    static ACTIVE_HOTKEYS: RefCell<Option<HotkeyRegistration>> = const { RefCell::new(None) };
 }
+
+struct HotkeyReload {
+    pending: Option<Vec<HotkeyBinding>>,
+    failed: Vec<HotkeyBinding>,
+}
+
+static HOTKEY_RELOAD: Mutex<HotkeyReload> = Mutex::new(HotkeyReload {
+    pending: None,
+    failed: Vec::new(),
+});
 
 /// Target window & action code for the ultra-lightweight `WH_KEYBOARD_LL` PrintScreen interceptor
 /// (prevents Windows 11 Snipping Tool from hijacking `PrintScreen` without modifying user Registry).
@@ -89,6 +104,54 @@ impl Win32TrayHost {
             enable_tray_icon: false,
             enable_hotkeys: false,
         }
+    }
+
+    /// Like `headless_for_test`, but registers real global hotkeys.
+    pub fn headless_with_hotkeys_for_test(window_class: impl Into<String>) -> Self {
+        Self {
+            enable_hotkeys: true,
+            ..Self::headless_for_test(window_class)
+        }
+    }
+
+    /// Replace the running instance's global hotkeys without a restart.
+    /// Returns the bindings the OS refused (typically already owned by another app).
+    pub fn reload_hotkeys(
+        window_class: &str,
+        hotkeys: &[HotkeyBinding],
+    ) -> AppResult<Vec<HotkeyBinding>> {
+        let class_wide = encode_wide(window_class);
+        // SAFETY: `class_wide` is NUL-terminated UTF-16 for the duration of the call.
+        let hwnd =
+            unsafe { FindWindowW(PCWSTR(class_wide.as_ptr()), PCWSTR::null()) }.unwrap_or_default();
+        if hwnd.0.is_null() {
+            return Err(ApplicationError::TrayHost(
+                "không tìm thấy tiến trình nền của skyfSnap".to_string(),
+            ));
+        }
+        lock_reload().pending = Some(hotkeys.to_vec());
+        let mut processed = 0usize;
+        // SAFETY: `processed` outlives this synchronous call; no pointers travel in the message.
+        let sent = unsafe {
+            SendMessageTimeoutW(
+                hwnd,
+                WM_APP_RELOAD_HOTKEYS,
+                WPARAM(0),
+                LPARAM(0),
+                SMTO_NORMAL,
+                3000,
+                Some(&mut processed),
+            )
+        };
+        let mut slot = lock_reload();
+        // Dropping an unconsumed request turns a late delivery into a no-op.
+        slot.pending = None;
+        if sent.0 == 0 || processed != 1 {
+            return Err(ApplicationError::TrayHost(
+                "tiến trình nền không phản hồi khi đổi phím tắt".to_string(),
+            ));
+        }
+        Ok(std::mem::take(&mut slot.failed))
     }
 }
 
@@ -153,6 +216,7 @@ impl TrayHostPort for Win32TrayHost {
         .map_err(|e| ApplicationError::TrayHost(format!("CreateWindowExW failed: {e}")))?;
 
         let _window_guard = WindowGuard(hwnd);
+        consume_hidden_startup_flag(hwnd);
 
         let embedded_icon = if self.enable_tray_icon {
             load_app_icon(hinstance, 32)
@@ -177,31 +241,20 @@ impl TrayHostPort for Win32TrayHost {
             None
         };
 
-        let mut registered_ids = Vec::new();
-        let mut prtsc_hook_guard: Option<KeyboardHookGuard> = None;
+        let _hotkey_guard = HotkeySlotGuard;
         if self.enable_hotkeys {
-            for hk in &settings.hotkeys {
-                if hk.key == KeyCode::PrintScreen && hk.modifiers.is_empty() {
-                    PRTSC_TARGET_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
-                    PRTSC_ACTION_CODE.store(hk.action as u32, Ordering::SeqCst);
-                    // SAFETY: Registers thread-pumped low-level keyboard hook; removed by RAII guard.
-                    if let Ok(hhook) = unsafe {
-                        SetWindowsHookExW(WH_KEYBOARD_LL, Some(prtsc_ll_hook), hinstance, 0)
-                    } {
-                        prtsc_hook_guard = Some(KeyboardHookGuard(hhook));
-                        continue;
-                    }
-                }
-                if register_win32_hotkey(hwnd, hk) {
-                    registered_ids.push(hk.id);
-                }
+            let (registration, failed) =
+                HotkeyRegistration::register(hwnd, hinstance, &settings.hotkeys);
+            ACTIVE_HOTKEYS.with(|slot| *slot.borrow_mut() = Some(registration));
+            if self.enable_tray_icon && !failed.is_empty() {
+                let chords: Vec<String> = failed.iter().map(HotkeyBinding::format).collect();
+                crate::toast_window::show_status_toast(
+                    "Phím tắt đang bị ứng dụng khác dùng",
+                    &format!("{} — đổi phím khác trong Cài đặt.", chords.join(", ")),
+                    None,
+                );
             }
         }
-        let _prtsc_hook_guard = prtsc_hook_guard;
-        let _hotkey_guard = HotkeyGuard {
-            hwnd,
-            ids: registered_ids,
-        };
 
         let taskbar_msg_wide = encode_wide("TaskbarCreated");
         // SAFETY: `taskbar_msg_wide` is NUL-terminated UTF-16.
@@ -209,7 +262,6 @@ impl TrayHostPort for Win32TrayHost {
             unsafe { RegisterWindowMessageW(PCWSTR(taskbar_msg_wide.as_ptr())) };
 
         let mut state = EventLoopState {
-            hotkeys: settings.hotkeys.clone(),
             taskbar_created_msg,
             tray_icon,
             on_action,
@@ -252,6 +304,10 @@ unsafe extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
+    if msg == WM_APP_RELOAD_HOTKEYS {
+        return LRESULT(isize::from(apply_pending_hotkeys(hwnd)));
+    }
+
     let handled = ACTIVE_STATE.with(|slot| {
         let Some(ptr) = *slot.borrow() else {
             return false;
@@ -267,8 +323,10 @@ unsafe extern "system" fn window_proc(
         match msg {
             WM_HOTKEY => {
                 let id = wparam.0 as i32;
-                if let Some(hk) = state.hotkeys.iter().find(|h| h.id == id) {
-                    dispatch_action(hwnd, state, hk.action);
+                // Look up first: the borrow must end before the (possibly modal) action runs.
+                let action = active_hotkey(|h| h.id == id).map(|h| h.action);
+                if let Some(action) = action {
+                    dispatch_action(hwnd, state, action);
                 }
                 true
             }
@@ -340,13 +398,41 @@ fn show_tray_context_menu(hwnd: HWND) {
         };
         let _guard = MenuGuard(menu);
 
-        append_menu_item(menu, MENU_CAPTURE_REGION, "Capture Region\tAlt+A");
-        append_menu_item(menu, MENU_CAPTURE_LAST, "Capture Last Region\tCtrl+Shift+L");
-        append_menu_item(menu, MENU_CAPTURE_FULL, "Capture Fullscreen");
-        append_menu_item(menu, MENU_RECORD_REGION, "Record Video / GIF\tCtrl+Shift+R");
-        append_menu_item(menu, MENU_CAPTURE_SCROLL, "Scrolling Capture\tCtrl+Shift+S");
-        append_menu_item(menu, MENU_PIN_CLIPBOARD, "Pin Clipboard\tCtrl+Shift+T");
-        append_menu_item(menu, MENU_OCR_REGION, "Quick OCR / QR\tCtrl+Shift+O");
+        append_menu_item(
+            menu,
+            MENU_CAPTURE_REGION,
+            &menu_label("Capture Region", AppAction::CaptureRegion),
+        );
+        append_menu_item(
+            menu,
+            MENU_CAPTURE_LAST,
+            &menu_label("Capture Last Region", AppAction::CaptureLastRegion),
+        );
+        append_menu_item(
+            menu,
+            MENU_CAPTURE_FULL,
+            &menu_label("Capture Fullscreen", AppAction::CaptureFullscreen),
+        );
+        append_menu_item(
+            menu,
+            MENU_RECORD_REGION,
+            &menu_label("Record Video / GIF", AppAction::RecordRegion),
+        );
+        append_menu_item(
+            menu,
+            MENU_CAPTURE_SCROLL,
+            &menu_label("Scrolling Capture", AppAction::CaptureScrolling),
+        );
+        append_menu_item(
+            menu,
+            MENU_PIN_CLIPBOARD,
+            &menu_label("Pin Clipboard", AppAction::PinClipboard),
+        );
+        append_menu_item(
+            menu,
+            MENU_OCR_REGION,
+            &menu_label("Quick OCR / QR", AppAction::OcrRegion),
+        );
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         append_menu_item(menu, MENU_SETTINGS, "Settings...");
         append_menu_item(menu, MENU_QUIT, "Quit SkyfSnap");
@@ -524,12 +610,125 @@ fn map_keycode_to_vk(key: KeyCode) -> u32 {
     }
 }
 
+/// When a launcher starts us hidden, Windows overrides the process's first `ShowWindow` with that
+/// flag, which would make the first Settings or capture window invisible. Spend it here on the
+/// message window, which must stay hidden anyway.
+fn consume_hidden_startup_flag(hwnd: HWND) {
+    let mut info = STARTUPINFOW::default();
+    // SAFETY: `info` is a valid out-structure and `hwnd` is our own window.
+    unsafe {
+        GetStartupInfoW(&mut info);
+        if info.dwFlags.contains(STARTF_USESHOWWINDOW) && i32::from(info.wShowWindow) == SW_HIDE.0 {
+            let _ = ShowWindow(hwnd, SW_SHOW);
+            let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+    }
+}
+
+fn lock_reload() -> std::sync::MutexGuard<'static, HotkeyReload> {
+    HOTKEY_RELOAD
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Runs on the tray thread. Returns `false` if there is nothing to apply.
+fn apply_pending_hotkeys(hwnd: HWND) -> bool {
+    let Some(bindings) = lock_reload().pending.take() else {
+        return false;
+    };
+    let failed = ACTIVE_HOTKEYS.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let hinstance = slot.as_ref()?.hinstance;
+        // Release the old chords first so unchanged ones can be registered again.
+        *slot = None;
+        let (registration, failed) = HotkeyRegistration::register(hwnd, hinstance, &bindings);
+        *slot = Some(registration);
+        Some(failed)
+    });
+    let Some(failed) = failed else {
+        return false;
+    };
+    lock_reload().failed = failed;
+    true
+}
+
+fn active_hotkey(pred: impl Fn(&HotkeyBinding) -> bool) -> Option<HotkeyBinding> {
+    ACTIVE_HOTKEYS.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .and_then(|r| r.bindings.iter().copied().find(|h| pred(h)))
+    })
+}
+
+/// Tray menu label showing the shortcut that is really active right now.
+fn menu_label(text: &str, action: AppAction) -> String {
+    match active_hotkey(|h| h.action == action) {
+        Some(hk) => format!("{text}\t{}", hk.format()),
+        None => text.to_string(),
+    }
+}
+
+/// Global hotkeys currently owned by the tray thread; dropping it releases all of them.
+struct HotkeyRegistration {
+    hinstance: HINSTANCE,
+    bindings: Vec<HotkeyBinding>,
+    _prtsc_hook: Option<KeyboardHookGuard>,
+    _hotkeys: HotkeyGuard,
+}
+
+impl HotkeyRegistration {
+    fn register(
+        hwnd: HWND,
+        hinstance: HINSTANCE,
+        requested: &[HotkeyBinding],
+    ) -> (Self, Vec<HotkeyBinding>) {
+        let mut bindings = Vec::with_capacity(requested.len());
+        let mut failed = Vec::new();
+        let mut ids = Vec::new();
+        let mut prtsc_hook = None;
+        for hk in requested {
+            if hk.key == KeyCode::PrintScreen && hk.modifiers.is_empty() {
+                PRTSC_TARGET_HWND.store(hwnd.0 as isize, Ordering::SeqCst);
+                PRTSC_ACTION_CODE.store(hk.action as u32, Ordering::SeqCst);
+                // SAFETY: Registers thread-pumped low-level keyboard hook; removed by RAII guard.
+                if let Ok(hhook) =
+                    unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(prtsc_ll_hook), hinstance, 0) }
+                {
+                    prtsc_hook = Some(KeyboardHookGuard(hhook));
+                    bindings.push(*hk);
+                    continue;
+                }
+            }
+            if register_win32_hotkey(hwnd, hk) {
+                ids.push(hk.id);
+                bindings.push(*hk);
+            } else {
+                failed.push(*hk);
+            }
+        }
+        let registration = Self {
+            hinstance,
+            bindings,
+            _prtsc_hook: prtsc_hook,
+            _hotkeys: HotkeyGuard { hwnd, ids },
+        };
+        (registration, failed)
+    }
+}
+
 // --- RAII Guards ensuring 0 handle/GDI/hotkey leaks on exit or error ---
 
 struct StateSlotGuard;
 impl Drop for StateSlotGuard {
     fn drop(&mut self) {
         ACTIVE_STATE.with(|slot| *slot.borrow_mut() = None);
+    }
+}
+
+struct HotkeySlotGuard;
+impl Drop for HotkeySlotGuard {
+    fn drop(&mut self) {
+        ACTIVE_HOTKEYS.with(|slot| *slot.borrow_mut() = None);
     }
 }
 

@@ -38,7 +38,7 @@ if (-not $NoAutoStart) {
 }
 
 # Launch immediately in background tray mode
-Start-Process -FilePath $targetExe -ArgumentList "--background" -WindowStyle Hidden
+Start-Process -FilePath $targetExe -ArgumentList "--background"
 
 Write-Host ""
 Write-Host "skyfSnap (ss) installed successfully!" -ForegroundColor Green

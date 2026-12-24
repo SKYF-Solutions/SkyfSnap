@@ -43,6 +43,8 @@ pub trait MemoryTrimmerPort {
 
 /// Port managing OS auto-start on user login (Windows Run registry / macOS LaunchAgent).
 pub trait StartupPort {
+    /// Whether an auto-start entry currently exists (it may have been created by an installer).
+    fn is_launch_at_login_enabled(&self) -> AppResult<bool>;
     fn set_launch_at_login(&self, enabled: bool) -> AppResult<()>;
 }
 

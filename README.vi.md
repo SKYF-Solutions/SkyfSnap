@@ -5,7 +5,7 @@
 <h1 align="center">SkyfSnap (<code>ss</code>)</h1>
 
 <p align="center">
-  <strong>Phần mềm chụp ảnh &amp; quay video màn hình siêu tốc, siêu nhẹ cho Windows 10/11 &amp; macOS 12.3+</strong><br/>
+  <strong>Phần mềm chụp ảnh &amp; quay video màn hình siêu tốc, siêu nhẹ cho Windows 10/11</strong> (bản macOS đang phát triển)<br/>
   Xây dựng theo <strong>Clean Architecture</strong> bằng <strong>Rust + Native OS APIs</strong> — <em>0 MB FFmpeg &bull; 0 Electron / WebView</em>
 </p>
 
