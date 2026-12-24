@@ -2,7 +2,7 @@
 
 > **Ngôn ngữ / Language:** **Tiếng Việt** | [English](en/PROGRESS_STATUS.md)  
 > **Cập nhật lần cuối:** 2026-12-23 (GMT+7)  
-> **Phiên bản hiện tại:** `v0.1.0` — **Windows x64 hoàn tất 100% từ M0 → M7 (Ready to distribute!)**; còn lại **macOS Native Bridge & Apple Signing/Notarization**.
+> **Phiên bản hiện tại:** `v0.1.1` — **Windows x64 hoàn tất 100% từ M0 → M7 (Ready to distribute!)**; còn lại **macOS Native Bridge & Apple Signing/Notarization**.
 
 ---
 

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v0.1.0)'
+        description: 'Release tag (e.g. v0.1.1)'
         required: true
-        default: 'v0.1.0'
+        default: 'v0.1.1'
 
 permissions:
   contents: write
@@ -60,12 +60,20 @@ jobs:
             ## SkyfSnap (`ss`) — Ultra-Fast Screenshot & Screen Recorder
             **Copyright © 2027 @skyf.vn**
 
-            ### Highlights
-            - **Unified `PrintScreen` Mode Bar** — 1 phím duy nhất cho Chụp ảnh, Quay Video/GIF, Cuộn trang, OCR/QR, Ghim ảnh & Cài đặt.
-            - **Preview & Edit (Light/Dark Mode)** — 8 công cụ vẽ vector, phụ đề tiếng Việt, Paint-style size slider (`1px–24px`), 6 nền Showcase Pastel/Trong suốt + mặc định bo tròn 4 góc `14px`.
-            - **Hardware Video Recording (0 MB FFmpeg)** — Media Foundation H.264 FastStart + WASAPI System Audio (AAC 128 kbps) + Adaptive VFR + Compact GIF + Auto-copy file MP4 (`CF_HDROP`) để `Ctrl+V` dán thẳng Zalo/Discord/Slack.
-            - **Power Utilities** — Pin to Screen + Ghost Click-Through (`G`), Offline Vietnamese OCR (`Windows.Media.Ocr`), 1-Click `Che PII`, Pure-Rust QR Scanner, Scrolling Capture (tự loại sticky header/footer), Quick History (`history.jsonl`).
-            - **Ultra-Lightweight** — `~894 KB` EXE, `~510 KB` Portable ZIP, `~1.9 MB` Private RAM idle, `71/71` tests (gồm 100x leak test & 4K UHD test).
+            ### Có gì mới trong v0.1.1
+            - **Màn hình preview làm lại** — cột công cụ có tên tiếng Việt và phím tắt, nút Sao chép / Lưu rõ ràng, thông báo tự ẩn.
+            - **Màn hình Cài đặt làm lại** — 5 trang, xem trước khung nền trực tiếp, đổi phím tắt ngay trên phím vẽ.
+            - **Khung chụp mới** — viền chuyển màu riêng cho từng chế độ, dễ thấy trên cả nền sáng lẫn tối.
+
+            ### Sửa lỗi
+            - Lưu cài đặt không còn làm mất chế độ khởi động cùng Windows.
+            - Đổi phím tắt có hiệu lực ngay, và báo rõ khi phím đã bị ứng dụng khác chiếm.
+            - Cửa sổ Cài đặt hiện đúng ở lần mở đầu tiên sau khi cài.
+            - Lỗi khi chụp được thông báo thay vì im lặng bỏ qua.
+            - Chữ gõ lên ảnh nằm gọn trong khung và khớp với ảnh xuất ra.
+
+            ### Cập nhật từ v0.1.0
+            Tải bản mới rồi cài đè lên, cài đặt cũ được giữ nguyên.
 
             ### Downloads
             - **Windows Installer (`*-setup.exe`)**: Cài 1-click không cần quyền Admin, tự đăng ký alias `ss` & khởi động cùng Windows.

@@ -12,7 +12,7 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Push-Location $repoRoot
 
 try {
-    $version = "0.1.0"
+    $version = "0.1.1"
     $exePath = Join-Path $repoRoot "target\release\skyfSnap.exe"
 
     if (-not $SkipChecks) {
@@ -62,12 +62,12 @@ Copyright (c) 2027 @skyf.vn — https://skyf.vn
      Thanh cong cu phia tren man hinh cho chon nhanh:
        [ Chup anh ] | [ Quay Video ] | [ Cuon trang ] | [ OCR / QR ] | [ Ghim anh ] | [ Cai dat ]
    - Trong man hinh Preview & Edit:
-       * Ve Pen, Highlight, Arrow, Box, go phu de tieng Viet, 1-2-3, Blur, Spotlight
+       * But ve, To sang, Mui ten, Khung, go chu tieng Viet, Danh so, Lam mo, Tieu diem
        * Keo thanh truot (hoac lan chuot) de chinh do day net 1px..24px
-       * Bam 6 o mau nen BG de doi nen Pastel / Trong suot tuc thi
-       * Bam 'Che PII' de tu dong che Email / SDT / IP / API Key / JWT
+       * Bam 6 o mau Khung nen de doi nen Pastel / Trong suot tuc thi
+       * Bam 'Che tu dong' de tu dong che Email / SDT / IP / API Key / JWT
        * Bam 'Ghim anh' de ghim noi (phim G bat Ghost xuyen chuot, giu Alt de tom lai)
-       * Bam 'Quay Video' de quay H.264 MP4 + am thanh he thong (hoac GIF gon) -> tu Copy file de Ctrl+V dan thang vao Zalo/Discord/Slack!
+       * Bam 'Quay' de quay H.264 MP4 + am thanh he thong (hoac GIF gon) -> tu Copy file de Ctrl+V dan thang vao Zalo/Discord/Slack!
 
 3. GO CAI DAT:
    - Chuot phai Uninstall-skyfSnap.ps1 -> Run with PowerShell.
