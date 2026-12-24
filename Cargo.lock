@@ -228,7 +228,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "skyfsnap"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "skyfsnap-adapters",
  "skyfsnap-application",
@@ -239,7 +239,7 @@ dependencies = [
 
 [[package]]
 name = "skyfsnap-adapters"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gif",
  "image-webp",
@@ -252,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "skyfsnap-application"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "skyfsnap-domain",
  "skyfsnap-testkit",
@@ -260,11 +260,11 @@ dependencies = [
 
 [[package]]
 name = "skyfsnap-domain"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "skyfsnap-infra-mac"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "skyfsnap-application",
  "skyfsnap-domain",
@@ -272,7 +272,7 @@ dependencies = [
 
 [[package]]
 name = "skyfsnap-infra-win"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "skyfsnap-application",
  "skyfsnap-domain",
@@ -281,7 +281,7 @@ dependencies = [
 
 [[package]]
 name = "skyfsnap-testkit"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "skyfsnap-application",
  "skyfsnap-domain",

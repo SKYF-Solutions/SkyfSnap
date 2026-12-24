@@ -47,8 +47,8 @@ fn embed_windows_icon() {
         r#"1 ICON "{ico_escaped}"
 
 1 VERSIONINFO
-FILEVERSION 0,1,1,0
-PRODUCTVERSION 0,1,1,0
+FILEVERSION 0,1,2,0
+PRODUCTVERSION 0,1,2,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -61,12 +61,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "@skyf.vn"
             VALUE "FileDescription", "SkyfSnap (ss) - Ultra-Fast Screenshot & Screen Recorder"
-            VALUE "FileVersion", "0.1.1"
+            VALUE "FileVersion", "0.1.2"
             VALUE "InternalName", "SkyfSnap"
             VALUE "LegalCopyright", "Copyright (C) 2027 @skyf.vn. All rights reserved."
             VALUE "OriginalFilename", "skyfSnap.exe"
             VALUE "ProductName", "SkyfSnap"
-            VALUE "ProductVersion", "0.1.1"
+            VALUE "ProductVersion", "0.1.2"
         END
     END
     BLOCK "VarFileInfo"

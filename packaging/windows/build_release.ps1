@@ -12,7 +12,7 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Push-Location $repoRoot
 
 try {
-    $version = "0.1.1"
+    $version = "0.1.2"
     $exePath = Join-Path $repoRoot "target\release\skyfSnap.exe"
 
     if (-not $SkipChecks) {
