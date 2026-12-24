@@ -1,5 +1,6 @@
 //! Layer 1 (Domain): Video & GIF recording presets, even-dimension alignment, and recording state machine.
 
+use crate::i18n::tr;
 use std::path::PathBuf;
 
 use crate::error::DomainError;
@@ -29,9 +30,9 @@ impl VideoPreset {
 
     pub fn display_name(self) -> &'static str {
         match self {
-            Self::ChatMp4 => "Chat MP4 (Nhẹ)",
-            Self::Smooth60Mp4 => "60fps MP4 (Nét)",
-            Self::GifCompact => "GIF Gọn",
+            Self::ChatMp4 => tr("Chat MP4 (Nhẹ)", "Chat MP4 (small)"),
+            Self::Smooth60Mp4 => tr("60fps MP4 (Nét)", "60fps MP4 (sharp)"),
+            Self::GifCompact => tr("GIF Gọn", "Compact GIF"),
         }
     }
 

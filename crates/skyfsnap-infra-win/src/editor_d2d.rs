@@ -6,6 +6,8 @@
 //! Every edit automatically re-renders via WIC+Direct2D and syncs to the Clipboard for instant
 //! `Ctrl+V` sharing into Zalo, Discord, Slack, and Telegram.
 
+use skyfsnap_domain::i18n::tr;
+use skyfsnap_domain::tf;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -291,7 +293,10 @@ fn run_editor_window(
             .map_or(0, |d| d.as_nanos())
     );
     let class_wide = encode_wide(&class_name);
-    let title_wide = encode_wide("SkyfSnap — Xem trước & chỉnh sửa");
+    let title_wide = encode_wide(tr(
+        "SkyfSnap — Xem trước & chỉnh sửa",
+        "SkyfSnap — Preview & edit",
+    ));
 
     let hmodule = unsafe { GetModuleHandleW(None) }
         .map_err(|e| ApplicationError::Overlay(format!("GetModuleHandleW: {e}")))?;
@@ -395,14 +400,23 @@ fn run_editor_window(
     let gfx = create_editor_gfx(hwnd, cw, ch, dpi, &base_image)?;
 
     let status_message = if let Some(ref p) = saved_path {
-        format!(
+        tf!(
             "Đã lưu {} và sao chép, bấm Ctrl+V để dán",
+            "Saved {} and copied, press Ctrl+V to paste",
             p.file_name().and_then(|s| s.to_str()).unwrap_or("file")
         )
     } else if copied_initial {
-        "Đã sao chép, bấm Ctrl+V để dán. Vẽ thêm sẽ tự sao chép lại".to_string()
+        tr(
+            "Đã sao chép, bấm Ctrl+V để dán. Vẽ thêm sẽ tự sao chép lại",
+            "Copied, press Ctrl+V to paste. Edits are copied automatically",
+        )
+        .to_string()
     } else {
-        "Bấm Ctrl+C để sao chép, Ctrl+S để lưu".to_string()
+        tr(
+            "Bấm Ctrl+C để sao chép, Ctrl+S để lưu",
+            "Press Ctrl+C to copy, Ctrl+S to save",
+        )
+        .to_string()
     };
 
     let mut state = EditorState {
@@ -878,10 +892,14 @@ fn auto_sync_clipboard(state: &mut EditorState) {
         .and_then(|img| (state.on_copy)(&img, state.beautifier))
     {
         Ok(()) => {
-            state.status_message = "Đã sao chép, bấm Ctrl+V để dán".to_string();
+            state.status_message = tr(
+                "Đã sao chép, bấm Ctrl+V để dán",
+                "Copied, press Ctrl+V to paste",
+            )
+            .to_string();
         }
         Err(err) => {
-            state.status_message = format!("Lỗi sao chép: {err}");
+            state.status_message = tf!("Lỗi sao chép: {err}", "Couldn't copy: {err}");
         }
     }
 }
@@ -1070,8 +1088,11 @@ fn handle_message(
                     {
                         state.stroke_width = stroke_from_slider_x(sr, cx);
                         state.dragging_slider = true;
-                        state.status_message =
-                            format!("Độ dày nét: {}px", state.stroke_width as u32);
+                        state.status_message = tf!(
+                            "Độ dày nét: {}px",
+                            "Stroke size: {}px",
+                            state.stroke_width as u32
+                        );
                         state.resize_picked(hwnd);
                         unsafe { SetCapture(hwnd) };
                     }
@@ -1113,7 +1134,11 @@ fn handle_message(
                             font_size: (20.0 / vp.scale).max(20.0),
                             editing: None,
                         });
-                        state.status_message = "Đang gõ chữ. Enter để xong, Esc để hủy".to_string();
+                        state.status_message = tr(
+                            "Đang gõ chữ. Enter để xong, Esc để hủy",
+                            "Typing. Enter to finish, Esc to cancel",
+                        )
+                        .to_string();
                     }
                     ToolKind::StepBadge => {
                         state.canvas.push_next_step_badge(
@@ -1198,7 +1223,11 @@ fn handle_message(
             let delta = ((wparam.0 >> 16) as i16) as i32;
             let step = if delta > 0 { 1.0 } else { -1.0 };
             state.stroke_width = (state.stroke_width + step).clamp(MIN_STROKE, MAX_STROKE);
-            state.status_message = format!("Độ dày nét: {}px", state.stroke_width as u32);
+            state.status_message = tf!(
+                "Độ dày nét: {}px",
+                "Stroke size: {}px",
+                state.stroke_width as u32
+            );
             state.resize_picked(hwnd);
             let _ = unsafe { InvalidateRect(hwnd, None, false) };
             true
@@ -1211,7 +1240,11 @@ fn handle_message(
                     .find(|(_, h)| *h == ToolbarHit::SizeSlider)
                 {
                     state.stroke_width = stroke_from_slider_x(sr, cx);
-                    state.status_message = format!("Độ dày nét: {}px", state.stroke_width as u32);
+                    state.status_message = tf!(
+                        "Độ dày nét: {}px",
+                        "Stroke size: {}px",
+                        state.stroke_width as u32
+                    );
                     state.resize_picked(hwnd);
                     let _ = unsafe { InvalidateRect(hwnd, None, false) };
                 }
@@ -1344,7 +1377,8 @@ fn handle_message(
                         }
                         '\x1b' => {
                             state.active_text = None;
-                            state.status_message = "Đã hủy nhập chữ".to_string();
+                            state.status_message =
+                                tr("Đã hủy nhập chữ", "Canceled the text").to_string();
                         }
                         c if !c.is_control() => {
                             active.text.push(c);
@@ -1457,13 +1491,21 @@ fn handle_message(
                 0xDB => {
                     // '[' key: decrease border/line thickness
                     state.stroke_width = (state.stroke_width - 1.0).max(MIN_STROKE);
-                    state.status_message = format!("Độ dày nét: {}px", state.stroke_width as u32);
+                    state.status_message = tf!(
+                        "Độ dày nét: {}px",
+                        "Stroke size: {}px",
+                        state.stroke_width as u32
+                    );
                     state.resize_picked(hwnd);
                 }
                 0xDD => {
                     // ']' key: increase border/line thickness
                     state.stroke_width = (state.stroke_width + 1.0).min(MAX_STROKE);
-                    state.status_message = format!("Độ dày nét: {}px", state.stroke_width as u32);
+                    state.status_message = tf!(
+                        "Độ dày nét: {}px",
+                        "Stroke size: {}px",
+                        state.stroke_width as u32
+                    );
                     state.resize_picked(hwnd);
                 }
                 _ => return false,
@@ -1520,15 +1562,33 @@ fn handle_toolbar_click(hwnd: HWND, state: &mut EditorState, hit: ToolbarHit) {
                 state.active_color_idx = 1;
             }
             state.status_message = match tool {
-                ToolKind::Select => "Bấm vào hình để chọn, bấm đúp vào chữ để sửa".to_string(),
-                ToolKind::Text => "Bấm vào ảnh rồi gõ chữ, Enter để xong".to_string(),
-                ToolKind::Highlighter => {
-                    "Kéo trên ảnh để tô sáng, đổi màu ở thanh dưới".to_string()
-                }
+                ToolKind::Select => tr(
+                    "Bấm vào hình để chọn, bấm đúp vào chữ để sửa",
+                    "Click an object to select it, double-click text to edit",
+                )
+                .to_string(),
+                ToolKind::Text => tr(
+                    "Bấm vào ảnh rồi gõ chữ, Enter để xong",
+                    "Click the image and type, Enter to finish",
+                )
+                .to_string(),
+                ToolKind::Highlighter => tr(
+                    "Kéo trên ảnh để tô sáng, đổi màu ở thanh dưới",
+                    "Drag on the image to highlight, pick a color below",
+                )
+                .to_string(),
                 ToolKind::StepBadge => {
-                    format!("Bấm vào ảnh để đặt số {}", state.canvas.next_step_number())
+                    tf!(
+                        "Bấm vào ảnh để đặt số {}",
+                        "Click the image to place number {}",
+                        state.canvas.next_step_number()
+                    )
                 }
-                _ => format!("Kéo trên ảnh để dùng {}", tool_name(tool).0.to_lowercase()),
+                _ => tf!(
+                    "Kéo trên ảnh để dùng {}",
+                    "Drag on the image to use {}",
+                    tool_name(tool).0.to_lowercase()
+                ),
             };
         }
         ToolbarHit::Color(idx) => {
@@ -1560,28 +1620,40 @@ fn handle_toolbar_click(hwnd: HWND, state: &mut EditorState, hit: ToolbarHit) {
                 }
                 refresh_display_bitmap(state);
                 auto_sync_clipboard(state);
-                state.status_message =
-                    format!("Đã che {count} vùng nhạy cảm, bấm Ctrl+Z để hoàn tác");
+                state.status_message = tf!(
+                    "Đã che {count} vùng nhạy cảm, bấm Ctrl+Z để hoàn tác",
+                    "Redacted {count} sensitive areas, press Ctrl+Z to undo"
+                );
             }
             Ok(_) => {
-                state.status_message =
-                    "Không thấy email, số điện thoại, IP hay khóa API nào".to_string();
+                state.status_message = tr(
+                    "Không thấy email, số điện thoại, IP hay khóa API nào",
+                    "No email, phone number, IP or API key found",
+                )
+                .to_string();
             }
             Err(e) => {
-                state.status_message = format!("Lỗi che tự động: {e}");
+                state.status_message = tf!("Lỗi che tự động: {e}", "Couldn't redact: {e}");
             }
         },
         ToolbarHit::ScanQr => match (state.hooks.on_scan_qr)(&state.base_image) {
             Ok(codes) if !codes.is_empty() => {
                 let first = &codes[0];
                 let preview: String = first.chars().take(64).collect();
-                state.status_message = format!("Đã sao chép nội dung QR: {preview}");
+                state.status_message = tf!(
+                    "Đã sao chép nội dung QR: {preview}",
+                    "Copied QR content: {preview}"
+                );
             }
             Ok(_) => {
-                state.status_message = "Không thấy mã QR nào trong ảnh".to_string();
+                state.status_message = tr(
+                    "Không thấy mã QR nào trong ảnh",
+                    "No QR code found in the image",
+                )
+                .to_string();
             }
             Err(e) => {
-                state.status_message = format!("Lỗi quét QR: {e}");
+                state.status_message = tf!("Lỗi quét QR: {e}", "Couldn't scan QR: {e}");
             }
         },
         ToolbarHit::Pin => {
@@ -1589,11 +1661,14 @@ fn handle_toolbar_click(hwnd: HWND, state: &mut EditorState, hit: ToolbarHit) {
                 .and_then(|img| (state.hooks.on_pin_image)(img))
             {
                 Ok(()) => {
-                    state.status_message =
-                        "Đã ghim ảnh. Lăn chuột để phóng to, Ctrl+lăn để làm mờ".to_string();
+                    state.status_message = tr(
+                        "Đã ghim ảnh. Lăn chuột để phóng to, Ctrl+lăn để làm mờ",
+                        "Pinned. Scroll to zoom, Ctrl+scroll to fade",
+                    )
+                    .to_string();
                 }
                 Err(e) => {
-                    state.status_message = format!("Lỗi ghim ảnh: {e}");
+                    state.status_message = tf!("Lỗi ghim ảnh: {e}", "Couldn't pin the image: {e}");
                 }
             }
         }
@@ -1620,11 +1695,12 @@ fn handle_toolbar_click(hwnd: HWND, state: &mut EditorState, hit: ToolbarHit) {
             {
                 Ok(path) => {
                     let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("saved");
-                    state.status_message = format!("Đã lưu {name}");
+                    state.status_message = tf!("Đã lưu {name}", "Saved {name}");
                     state.status_fresh = true;
                 }
                 Err(err) => {
-                    state.status_message = format!("Lỗi lưu file: {err}");
+                    state.status_message =
+                        tf!("Lỗi lưu file: {err}", "Couldn't save the file: {err}");
                 }
             }
         }

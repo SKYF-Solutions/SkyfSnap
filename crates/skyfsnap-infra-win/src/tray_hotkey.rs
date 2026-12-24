@@ -1,5 +1,7 @@
 //! Native Windows System Tray icon, popup menu, global hotkeys, and Win32 message loop.
 
+use skyfsnap_domain::i18n::tr;
+use skyfsnap_domain::tf;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -126,7 +128,11 @@ impl Win32TrayHost {
             unsafe { FindWindowW(PCWSTR(class_wide.as_ptr()), PCWSTR::null()) }.unwrap_or_default();
         if hwnd.0.is_null() {
             return Err(ApplicationError::TrayHost(
-                "không tìm thấy tiến trình nền của skyfSnap".to_string(),
+                tr(
+                    "không tìm thấy tiến trình nền của skyfSnap",
+                    "the skyfSnap background process was not found",
+                )
+                .to_string(),
             ));
         }
         lock_reload().pending = Some(hotkeys.to_vec());
@@ -148,7 +154,11 @@ impl Win32TrayHost {
         slot.pending = None;
         if sent.0 == 0 || processed != 1 {
             return Err(ApplicationError::TrayHost(
-                "tiến trình nền không phản hồi khi đổi phím tắt".to_string(),
+                tr(
+                    "tiến trình nền không phản hồi khi đổi phím tắt",
+                    "the background process did not respond to the shortcut change",
+                )
+                .to_string(),
             ));
         }
         Ok(std::mem::take(&mut slot.failed))
@@ -249,8 +259,15 @@ impl TrayHostPort for Win32TrayHost {
             if self.enable_tray_icon && !failed.is_empty() {
                 let chords: Vec<String> = failed.iter().map(HotkeyBinding::format).collect();
                 crate::toast_window::show_status_toast(
-                    "Phím tắt đang bị ứng dụng khác dùng",
-                    &format!("{} — đổi phím khác trong Cài đặt.", chords.join(", ")),
+                    tr(
+                        "Phím tắt đang bị ứng dụng khác dùng",
+                        "Shortcut used by another app",
+                    ),
+                    &tf!(
+                        "{} — đổi phím khác trong Cài đặt.",
+                        "{}: choose another one in Settings.",
+                        chords.join(", ")
+                    ),
                     None,
                 );
             }
@@ -401,41 +418,59 @@ fn show_tray_context_menu(hwnd: HWND) {
         append_menu_item(
             menu,
             MENU_CAPTURE_REGION,
-            &menu_label("Capture Region", AppAction::CaptureRegion),
+            &menu_label(tr("Chụp vùng", "Capture Region"), AppAction::CaptureRegion),
         );
         append_menu_item(
             menu,
             MENU_CAPTURE_LAST,
-            &menu_label("Capture Last Region", AppAction::CaptureLastRegion),
+            &menu_label(
+                tr("Chụp lại vùng cũ", "Capture Last Region"),
+                AppAction::CaptureLastRegion,
+            ),
         );
         append_menu_item(
             menu,
             MENU_CAPTURE_FULL,
-            &menu_label("Capture Fullscreen", AppAction::CaptureFullscreen),
+            &menu_label(
+                tr("Chụp toàn màn hình", "Capture Fullscreen"),
+                AppAction::CaptureFullscreen,
+            ),
         );
         append_menu_item(
             menu,
             MENU_RECORD_REGION,
-            &menu_label("Record Video / GIF", AppAction::RecordRegion),
+            &menu_label(
+                tr("Quay video / GIF", "Record Video / GIF"),
+                AppAction::RecordRegion,
+            ),
         );
         append_menu_item(
             menu,
             MENU_CAPTURE_SCROLL,
-            &menu_label("Scrolling Capture", AppAction::CaptureScrolling),
+            &menu_label(
+                tr("Chụp cuộn trang", "Scrolling Capture"),
+                AppAction::CaptureScrolling,
+            ),
         );
         append_menu_item(
             menu,
             MENU_PIN_CLIPBOARD,
-            &menu_label("Pin Clipboard", AppAction::PinClipboard),
+            &menu_label(
+                tr("Ghim ảnh từ clipboard", "Pin Clipboard"),
+                AppAction::PinClipboard,
+            ),
         );
         append_menu_item(
             menu,
             MENU_OCR_REGION,
-            &menu_label("Quick OCR / QR", AppAction::OcrRegion),
+            &menu_label(
+                tr("Đọc chữ, quét QR", "Quick OCR / QR"),
+                AppAction::OcrRegion,
+            ),
         );
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-        append_menu_item(menu, MENU_SETTINGS, "Settings...");
-        append_menu_item(menu, MENU_QUIT, "Quit SkyfSnap");
+        append_menu_item(menu, MENU_SETTINGS, tr("Cài đặt...", "Settings..."));
+        append_menu_item(menu, MENU_QUIT, tr("Thoát SkyfSnap", "Quit SkyfSnap"));
 
         let mut pt = POINT::default();
         if GetCursorPos(&mut pt).is_ok() {

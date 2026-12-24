@@ -5,6 +5,7 @@
 //! 16-digit card numbers so the Preview Editor can auto-blur them with one click.
 
 use crate::geometry::Rect;
+use crate::i18n::tr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PiiKind {
@@ -20,11 +21,11 @@ impl PiiKind {
     pub fn label(self) -> &'static str {
         match self {
             Self::Email => "Email",
-            Self::Phone => "SĐT",
+            Self::Phone => tr("SĐT", "Phone"),
             Self::Ipv4 => "IPv4",
             Self::Jwt => "JWT",
             Self::ApiKey => "API Key",
-            Self::CardNumber => "Số thẻ",
+            Self::CardNumber => tr("Số thẻ", "Card number"),
         }
     }
 }

@@ -11,6 +11,7 @@ pub mod color;
 pub mod error;
 pub mod geometry;
 pub mod hotkey;
+pub mod i18n;
 pub mod image;
 pub mod pii;
 pub mod pin;

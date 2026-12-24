@@ -2,6 +2,7 @@
 //! mesh-gradient backdrops, transparent shadow-only mode, even responsive padding, layered shadow
 //! and outer/inner rounded corners.
 
+use crate::i18n::tr;
 use std::sync::OnceLock;
 
 use crate::backdrop::{glow, Glow, Mesh};
@@ -84,12 +85,12 @@ impl BackgroundPreset {
 
     pub fn display_name(self) -> &'static str {
         match self {
-            Self::Aurora => "Cực quang",
-            Self::Sunset => "Hoàng hôn",
-            Self::Ocean => "Đại dương",
-            Self::Mist => "Sương mai",
-            Self::Midnight => "Nửa đêm",
-            Self::Transparent => "Trong suốt",
+            Self::Aurora => tr("Cực quang", "Aurora"),
+            Self::Sunset => tr("Hoàng hôn", "Sunset"),
+            Self::Ocean => tr("Đại dương", "Ocean"),
+            Self::Mist => tr("Sương mai", "Mist"),
+            Self::Midnight => tr("Nửa đêm", "Midnight"),
+            Self::Transparent => tr("Trong suốt", "Transparent"),
         }
     }
 

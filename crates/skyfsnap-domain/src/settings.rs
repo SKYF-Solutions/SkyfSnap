@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use crate::beautifier::BeautifierConfig;
 use crate::error::DomainError;
 use crate::hotkey::{default_hotkeys, validate_no_conflicts, HotkeyBinding};
+use crate::i18n::LanguageChoice;
 use crate::recording::RecordingConfig;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,6 +141,7 @@ pub struct AppSettings {
     pub show_preview_toast: bool,
     pub launch_at_login: bool,
     pub theme: AppTheme,
+    pub language: LanguageChoice,
     pub beautifier: BeautifierConfig,
     pub recording: RecordingConfig,
     /// Optional external CLI command executed after saving a file (`{file}` placeholder).
@@ -168,6 +170,7 @@ impl Default for AppSettings {
             show_preview_toast: false,
             launch_at_login: false,
             theme: AppTheme::Light,
+            language: LanguageChoice::Auto,
             beautifier: BeautifierConfig::default(),
             recording: RecordingConfig::default(),
             post_action_command: String::new(),

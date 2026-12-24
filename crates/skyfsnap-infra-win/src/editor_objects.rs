@@ -3,8 +3,10 @@
 //! Every finished annotation stays an object. The newest one is selected right away so it can be
 //! adjusted without switching tools; the Select tool reaches everything else.
 
+use super::view::is_error_message;
 use skyfsnap_domain::annotation::{AnnotationShape, ToolKind, PALETTE_COLORS};
 use skyfsnap_domain::geometry::{Point, Rect};
+use skyfsnap_domain::i18n::tr;
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_METRICS;
@@ -88,8 +90,12 @@ impl EditorState {
     }
 
     fn hint_movable(&mut self) {
-        if !self.status_message.starts_with("Lỗi") {
-            self.status_message = "Đã sao chép. Kéo hình để di chuyển, Delete để xóa".to_string();
+        if !is_error_message(&self.status_message) {
+            self.status_message = tr(
+                "Đã sao chép. Kéo hình để di chuyển, Delete để xóa",
+                "Copied. Drag the object to move it, Delete to remove",
+            )
+            .to_string();
         }
     }
 
@@ -232,8 +238,11 @@ impl EditorState {
             before,
             moved: false,
         });
-        self.status_message =
-            "Kéo để di chuyển, kéo chấm tròn để đổi cỡ, Delete để xóa".to_string();
+        self.status_message = tr(
+            "Kéo để di chuyển, kéo chấm tròn để đổi cỡ, Delete để xóa",
+            "Drag to move, drag a round handle to resize, Delete to remove",
+        )
+        .to_string();
         unsafe { SetCapture(hwnd) };
         true
     }
@@ -313,7 +322,11 @@ impl EditorState {
                 editing: Some(index),
             });
             self.deselect();
-            self.status_message = "Đang sửa chữ. Enter để xong, Esc để hủy".to_string();
+            self.status_message = tr(
+                "Đang sửa chữ. Enter để xong, Esc để hủy",
+                "Editing text. Enter to finish, Esc to cancel",
+            )
+            .to_string();
         }
     }
 
@@ -333,8 +346,12 @@ impl EditorState {
         }
         refresh_display_bitmap(self);
         auto_sync_clipboard(self);
-        if !self.status_message.starts_with("Lỗi") {
-            self.status_message = "Đã xóa, bấm Ctrl+Z để lấy lại".to_string();
+        if !is_error_message(&self.status_message) {
+            self.status_message = tr(
+                "Đã xóa, bấm Ctrl+Z để lấy lại",
+                "Deleted, press Ctrl+Z to bring it back",
+            )
+            .to_string();
         }
         true
     }

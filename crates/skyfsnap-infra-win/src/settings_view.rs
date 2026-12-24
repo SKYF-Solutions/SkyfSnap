@@ -8,8 +8,10 @@ use skyfsnap_application::error::{AppResult, ApplicationError};
 use skyfsnap_domain::action::AppAction;
 use skyfsnap_domain::beautifier::BackgroundPreset;
 use skyfsnap_domain::hotkey::{HotkeyBinding, KeyCode};
+use skyfsnap_domain::i18n::{tr, LanguageChoice};
 use skyfsnap_domain::recording::VideoPreset;
 use skyfsnap_domain::settings::{AppSettings, AppTheme, ImageFormat};
+use skyfsnap_domain::tf;
 use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{BOOL, HWND};
 use windows::Win32::Graphics::Direct2D::Common::{
@@ -35,7 +37,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows_numerics_shim::translation;
 
 use crate::backdrop_d2d::{backdrop_brush, paint_shadow};
-use crate::settings_d2d::{ControlHit, Page, SettingsState, EDITABLE_HOTKEYS};
+use crate::settings_d2d::{hotkey_name, ControlHit, Page, SettingsState, EDITABLE_HOTKEYS};
 
 const SIDEBAR_W: f32 = 196.0;
 const BODY_TOP: f32 = 92.0;
@@ -106,8 +108,9 @@ const FORMATS: [(ImageFormat, &str); 3] = [
     (ImageFormat::Webp, "WebP"),
     (ImageFormat::Jpeg, "JPEG"),
 ];
-const PADS: [(u32, &str); 3] = [(28, "Gọn"), (48, "Vừa"), (72, "Rộng")];
-const THEMES: [(AppTheme, &str); 2] = [(AppTheme::Light, "Sáng"), (AppTheme::Dark, "Tối")];
+const PADS: [u32; 3] = [28, 48, 72];
+const THEMES: [AppTheme; 2] = [AppTheme::Light, AppTheme::Dark];
+const LANGUAGES: [LanguageChoice; 2] = [LanguageChoice::Vietnamese, LanguageChoice::English];
 
 fn toggle_on(s: &AppSettings, hit: ControlHit) -> bool {
     match hit {
@@ -187,7 +190,7 @@ pub(crate) fn layout(page: Page, cw: f32, ch: f32) -> Vec<(D2D_RECT_F, ControlHi
             for (i, c) in columns(l, r, 336.0, 38.0, 6, 14.0).into_iter().enumerate() {
                 out.push((c, ControlHit::BgPreset(i)));
             }
-            for (seg, (pad, _)) in segments(padding_row(cw), 3, 72.0).zip(PADS) {
+            for (seg, pad) in segments(padding_row(cw), 3, 72.0).zip(PADS) {
                 out.push((seg, ControlHit::BgPad(pad)));
             }
         }
@@ -203,7 +206,7 @@ pub(crate) fn layout(page: Page, cw: f32, ch: f32) -> Vec<(D2D_RECT_F, ControlHi
             }
         }
         Page::Hotkeys => {
-            for (i, (action, _)) in EDITABLE_HOTKEYS.into_iter().enumerate() {
+            for (i, action) in EDITABLE_HOTKEYS.into_iter().enumerate() {
                 let rr = row(cw, HOTKEY_TOP, HOTKEY_ROW_H, i);
                 out.push((
                     rect(
@@ -228,12 +231,15 @@ pub(crate) fn layout(page: Page, cw: f32, ch: f32) -> Vec<(D2D_RECT_F, ControlHi
         Page::System => {
             let at = |i| row(cw, BODY_TOP, SYSTEM_ROW_H, i);
             out.push((at(0), ControlHit::ToggleLaunchAtLogin));
-            for (seg, (theme, _)) in segments(at(1), 2, 72.0).zip(THEMES) {
+            for (seg, theme) in segments(at(1), 2, 72.0).zip(THEMES) {
                 out.push((seg, ControlHit::Theme(theme)));
             }
-            out.extend(segments(at(2), 1, 96.0).map(|s| (s, ControlHit::OpenSaveFolder)));
+            for (seg, language) in segments(at(2), 2, 88.0).zip(LANGUAGES) {
+                out.push((seg, ControlHit::Language(language)));
+            }
+            out.extend(segments(at(3), 1, 96.0).map(|s| (s, ControlHit::OpenSaveFolder)));
             out.extend(
-                segments(at(3), 2, 88.0)
+                segments(at(4), 2, 88.0)
                     .zip([ControlHit::RegisterAlias, ControlHit::UnregisterAlias]),
             );
         }
@@ -704,7 +710,7 @@ impl Cx<'_> {
             "SkyfSnap",
             rect(72.0, 22.0, SIDEBAR_W, 43.0),
         );
-        let version = format!("Phiên bản {}", skyfsnap_domain::APP_VERSION);
+        let version = tf!("Phiên bản {}", "Version {}", skyfsnap_domain::APP_VERSION);
         self.text(
             &self.g.sub,
             &p.muted,
@@ -722,11 +728,11 @@ impl Cx<'_> {
                 self.fill(r, 8.0, &p.hover);
             }
             let (glyph, label) = match page {
-                Page::Capture => ("\u{E722}", "Chụp ảnh"),
-                Page::Showcase => ("\u{E790}", "Khung nền"),
-                Page::Video => ("\u{E714}", "Quay video"),
-                Page::Hotkeys => ("\u{E765}", "Phím tắt"),
-                Page::System => ("\u{E713}", "Hệ thống"),
+                Page::Capture => ("\u{E722}", tr("Chụp ảnh", "Capture")),
+                Page::Showcase => ("\u{E790}", tr("Khung nền", "Backdrop")),
+                Page::Video => ("\u{E714}", tr("Quay video", "Record video")),
+                Page::Hotkeys => ("\u{E765}", tr("Phím tắt", "Shortcuts")),
+                Page::System => ("\u{E713}", tr("Hệ thống", "System")),
             };
             let tint = if active { &p.accent } else { &p.muted };
             self.text(
@@ -760,7 +766,7 @@ impl Cx<'_> {
         self.text(
             &self.g.button,
             &p.white,
-            "Chụp ngay",
+            tr("Chụp ngay", "Capture now"),
             rect(b.left + 50.0, b.top, b.right - 20.0, b.bottom),
         );
         Ok(())
@@ -925,35 +931,59 @@ impl Cx<'_> {
 
     fn page_capture(&self) {
         self.heading(
-            "Chụp ảnh",
-            "Điều gì xảy ra ngay sau khi bạn chọn xong một vùng.",
+            tr("Chụp ảnh", "Capture"),
+            tr(
+                "Điều gì xảy ra ngay sau khi bạn chọn xong một vùng.",
+                "What happens right after you select a region.",
+            ),
         );
         self.card(BODY_TOP, ROW_H, CAPTURE_TOGGLES.len());
         let rows = [
             (
                 "\u{E70F}",
-                "Mở trình chỉnh sửa",
-                "Vẽ, gõ chữ, làm mờ, đánh số trước khi gửi",
+                tr("Mở trình chỉnh sửa", "Open the editor"),
+                tr(
+                    "Vẽ, gõ chữ, làm mờ, đánh số trước khi gửi",
+                    "Draw, type, blur and number before sending",
+                ),
             ),
             (
                 "\u{E8C8}",
-                "Tự sao chép vào clipboard",
-                "Bấm Ctrl+V để dán thẳng vào Zalo, Discord, Slack",
+                tr(
+                    "Tự sao chép vào clipboard",
+                    "Copy to clipboard automatically",
+                ),
+                tr(
+                    "Bấm Ctrl+V để dán thẳng vào Zalo, Discord, Slack",
+                    "Press Ctrl+V to paste into Zalo, Discord or Slack",
+                ),
             ),
             (
                 "\u{E7A8}",
-                "Thả chuột là chụp luôn",
-                "Giữ Shift khi thả nếu muốn căn chỉnh thêm",
+                tr("Thả chuột là chụp luôn", "Capture on mouse release"),
+                tr(
+                    "Giữ Shift khi thả nếu muốn căn chỉnh thêm",
+                    "Hold Shift while releasing to adjust first",
+                ),
             ),
             (
                 "\u{E74E}",
-                "Tự lưu thành file",
-                "Lưu vào thư mục ảnh, không cần bấm Lưu",
+                tr("Tự lưu thành file", "Save to a file automatically"),
+                tr(
+                    "Lưu vào thư mục ảnh, không cần bấm Lưu",
+                    "Goes to your pictures folder, no need to press Save",
+                ),
             ),
             (
                 "\u{E8A7}",
-                "Hiện ảnh thu nhỏ ở góc màn hình",
-                "Chỉ hiện khi đã tắt trình chỉnh sửa",
+                tr(
+                    "Hiện ảnh thu nhỏ ở góc màn hình",
+                    "Show a thumbnail in the screen corner",
+                ),
+                tr(
+                    "Chỉ hiện khi đã tắt trình chỉnh sửa",
+                    "Only when the editor is turned off",
+                ),
             ),
         ];
         for (hit, (glyph, title, sub)) in CAPTURE_TOGGLES.into_iter().zip(rows) {
@@ -964,11 +994,20 @@ impl Cx<'_> {
         self.row_text(
             fr,
             "\u{E91B}",
-            "Định dạng ảnh",
+            tr("Định dạng ảnh", "Image format"),
             match self.state.settings.default_format {
-                ImageFormat::Png => "Nét tuyệt đối, giữ được nền trong suốt",
-                ImageFormat::Webp => "Nhẹ hơn PNG, hợp để đưa lên web",
-                ImageFormat::Jpeg => "Mở được ở mọi nơi, không có nền trong suốt",
+                ImageFormat::Png => tr(
+                    "Nét tuyệt đối, giữ được nền trong suốt",
+                    "Perfectly sharp, keeps transparency",
+                ),
+                ImageFormat::Webp => tr(
+                    "Nhẹ hơn PNG, hợp để đưa lên web",
+                    "Smaller than PNG, good for the web",
+                ),
+                ImageFormat::Jpeg => tr(
+                    "Mở được ở mọi nơi, không có nền trong suốt",
+                    "Opens anywhere, no transparency",
+                ),
             },
             240.0,
         );
@@ -983,23 +1022,27 @@ impl Cx<'_> {
 
     fn page_showcase(&self) -> Drawn<()> {
         self.heading(
-            "Khung nền",
-            "Bọc ảnh chụp trong nền màu, bo góc và đổ bóng.",
+            tr("Khung nền", "Backdrop"),
+            tr(
+                "Bọc ảnh chụp trong nền màu, bo góc và đổ bóng.",
+                "Wrap screenshots in color, with rounded corners and a shadow.",
+            ),
         );
         let p = &self.p;
         let cfg = self.state.settings.beautifier;
         let t = self.rect_of(ControlHit::ToggleBeautifier);
         let mid = (t.top + t.bottom) * 0.5;
         let label = if cfg.enabled {
-            "Đang bật"
+            tr("Đang bật", "On")
         } else {
-            "Đang tắt"
+            tr("Đang tắt", "Off")
         };
+        let label_left = t.right - 53.0 - self.text_width(&self.g.body, label);
         self.text(
             &self.g.body,
             &p.fg,
             label,
-            rect(t.right - 116.0, t.top, t.right - 50.0, t.bottom),
+            rect(label_left, t.top, t.right - 50.0, t.bottom),
         );
         self.switch(ControlHit::ToggleBeautifier, t.right, mid);
 
@@ -1031,13 +1074,18 @@ impl Cx<'_> {
         self.row_text(
             pr,
             "\u{E740}",
-            "Độ rộng viền",
-            "Khoảng nền chừa quanh ảnh",
+            tr("Độ rộng viền", "Padding"),
+            tr("Khoảng nền chừa quanh ảnh", "Space left around the image"),
             240.0,
         );
-        self.segmented(
-            &PADS.map(|(pad, label)| (ControlHit::BgPad(pad), label, cfg.padding == pad)),
-        );
+        self.segmented(&PADS.map(|pad| {
+            let label = match pad {
+                28 => tr("Gọn", "Slim"),
+                48 => tr("Vừa", "Medium"),
+                _ => tr("Rộng", "Wide"),
+            };
+            (ControlHit::BgPad(pad), label, cfg.padding == pad)
+        }));
         Ok(())
     }
 
@@ -1106,7 +1154,7 @@ impl Cx<'_> {
         self.text(
             &self.g.body,
             &ink,
-            "Báo cáo tuần",
+            tr("Báo cáo tuần", "Weekly report"),
             rect(x, y, x + 130.0, y + 22.0),
         );
         for (i, w) in [96.0, 78.0, 88.0, 60.0].into_iter().enumerate() {
@@ -1134,8 +1182,11 @@ impl Cx<'_> {
 
     fn page_video(&self) {
         self.heading(
-            "Quay video",
-            "Chọn kiểu quay mặc định cho mỗi lần bấm Quay video.",
+            tr("Quay video", "Record video"),
+            tr(
+                "Chọn kiểu quay mặc định cho mỗi lần bấm Quay video.",
+                "Choose the default used by Record video.",
+            ),
         );
         let p = &self.p;
         for preset in VideoPreset::ALL {
@@ -1145,18 +1196,27 @@ impl Cx<'_> {
             let (glyph, name, desc) = match preset {
                 VideoPreset::ChatMp4 => (
                     "\u{E8BD}",
-                    "Gửi chat",
-                    "File nhẹ, chữ trên màn hình vẫn nét",
+                    tr("Gửi chat", "For chat"),
+                    tr(
+                        "File nhẹ, chữ trên màn hình vẫn nét",
+                        "Small file, on-screen text stays sharp",
+                    ),
                 ),
                 VideoPreset::Smooth60Mp4 => (
                     "\u{E714}",
-                    "Mượt 60fps",
-                    "Cho demo và chuyển động nhanh, file lớn hơn",
+                    tr("Mượt 60fps", "Smooth 60fps"),
+                    tr(
+                        "Cho demo và chuyển động nhanh, file lớn hơn",
+                        "For demos and fast motion, larger file",
+                    ),
                 ),
                 VideoPreset::GifCompact => (
                     "\u{E8EE}",
-                    "Ảnh động GIF",
-                    "Tự lặp trong khung chat, không có tiếng",
+                    tr("Ảnh động GIF", "Animated GIF"),
+                    tr(
+                        "Tự lặp trong khung chat, không có tiếng",
+                        "Loops in chat, no sound",
+                    ),
                 ),
             };
             self.fill(r, 10.0, &p.card);
@@ -1203,18 +1263,30 @@ impl Cx<'_> {
         let rows = [
             (
                 "\u{E767}",
-                "Ghi âm thanh máy tính",
-                "Thu tiếng đang phát ra loa, chỉ áp dụng cho MP4",
+                tr("Ghi âm thanh máy tính", "Record computer audio"),
+                tr(
+                    "Thu tiếng đang phát ra loa, chỉ áp dụng cho MP4",
+                    "Captures what the speakers play, MP4 only",
+                ),
             ),
             (
                 "\u{E8B0}",
-                "Hiện con trỏ chuột",
-                "Người xem thấy bạn đang chỉ vào đâu",
+                tr("Hiện con trỏ chuột", "Show the mouse pointer"),
+                tr(
+                    "Người xem thấy bạn đang chỉ vào đâu",
+                    "Viewers see where you are pointing",
+                ),
             ),
             (
                 "\u{E8C8}",
-                "Tự sao chép file video",
-                "Dừng quay xong bấm Ctrl+V là gửi được",
+                tr(
+                    "Tự sao chép file video",
+                    "Copy the video file automatically",
+                ),
+                tr(
+                    "Dừng quay xong bấm Ctrl+V là gửi được",
+                    "Stop recording, then press Ctrl+V to send",
+                ),
             ),
         ];
         for (hit, (glyph, title, sub)) in VIDEO_TOGGLES.into_iter().zip(rows) {
@@ -1223,7 +1295,13 @@ impl Cx<'_> {
     }
 
     fn page_hotkeys(&self) -> Drawn<()> {
-        self.heading("Phím tắt", "Bấm vào tổ hợp phím để đổi. Có hiệu lực ngay.");
+        self.heading(
+            tr("Phím tắt", "Shortcuts"),
+            tr(
+                "Bấm vào tổ hợp phím để đổi. Có hiệu lực ngay.",
+                "Click a shortcut to change it. Takes effect immediately.",
+            ),
+        );
         let p = &self.p;
         let (l, r) = content_x(self.state.client_w);
         let hero = rect(l, BODY_TOP, r, 164.0);
@@ -1246,9 +1324,9 @@ impl Cx<'_> {
             &self.g.body,
             &p.white,
             if prtsc_on {
-                "Chỉ cần nhớ một phím"
+                tr("Chỉ cần nhớ một phím", "Just one key to remember")
             } else {
-                "Phím PrintScreen đang tắt"
+                tr("Phím PrintScreen đang tắt", "The PrintScreen key is off")
             },
             rect(l + 118.0, 107.0, r - 12.0, 128.0),
         );
@@ -1256,15 +1334,22 @@ impl Cx<'_> {
             &self.g.sub,
             &p.white,
             if prtsc_on {
-                "PrintScreen mở thanh chọn: chụp, quay, cuộn trang, OCR, ghim ảnh."
+                tr(
+                    "PrintScreen mở thanh chọn: chụp, quay, cuộn trang, OCR, ghim ảnh.",
+                    "PrintScreen opens the mode bar: capture, record, scroll, OCR, pin.",
+                )
             } else {
-                "Dùng các tổ hợp phím bên dưới để mở từng tính năng."
+                tr(
+                    "Dùng các tổ hợp phím bên dưới để mở từng tính năng.",
+                    "Use the shortcuts below to open each feature.",
+                )
             },
             rect(l + 118.0, 127.0, r - 12.0, 149.0),
         );
 
         self.card(HOTKEY_TOP, HOTKEY_ROW_H, EDITABLE_HOTKEYS.len());
-        for (i, (action, label)) in EDITABLE_HOTKEYS.into_iter().enumerate() {
+        for (i, action) in EDITABLE_HOTKEYS.into_iter().enumerate() {
+            let label = hotkey_name(action);
             let rr = row(self.state.client_w, HOTKEY_TOP, HOTKEY_ROW_H, i);
             let mid = (rr.top + rr.bottom) * 0.5;
             let glyph = match action {
@@ -1299,7 +1384,7 @@ impl Cx<'_> {
                     self.text(
                         &self.g.small,
                         &p.muted,
-                        "Đổi",
+                        tr("Đổi", "Edit"),
                         rect(er.right - 44.0, er.top, er.right - 6.0, er.bottom),
                     );
                 }
@@ -1310,12 +1395,12 @@ impl Cx<'_> {
                     None => self.text(
                         &self.g.sub,
                         &p.muted,
-                        "Chưa gán",
+                        tr("Chưa gán", "Not set"),
                         rect(x, er.top, er.right, er.bottom),
                     ),
                 }
             }
-            self.button(ControlHit::Run(action), "Mở");
+            self.button(ControlHit::Run(action), tr("Mở", "Open"));
         }
         Ok(())
     }
@@ -1345,9 +1430,18 @@ impl Cx<'_> {
             .map(|(_, name)| name)
             .collect();
         let (x, hint) = if held.is_empty() {
-            (x, "Bấm tổ hợp phím mới, Esc để hủy")
+            (
+                x,
+                tr(
+                    "Bấm tổ hợp phím mới, Esc để hủy",
+                    "Press new shortcut, Esc to cancel",
+                ),
+            )
         } else {
-            (self.chord(x, mid, &held.join("+")) + 10.0, "+ một phím nữa")
+            (
+                self.chord(x, mid, &held.join("+")) + 10.0,
+                tr("+ một phím nữa", "+ one more key"),
+            )
         };
         self.text(
             &self.g.sub,
@@ -1358,42 +1452,81 @@ impl Cx<'_> {
     }
 
     fn page_system(&self) {
-        self.heading("Hệ thống", "Cách SkyfSnap chạy trên máy của bạn.");
-        self.card(BODY_TOP, SYSTEM_ROW_H, 4);
+        self.heading(
+            tr("Hệ thống", "System"),
+            tr(
+                "Cách SkyfSnap chạy trên máy của bạn.",
+                "How SkyfSnap runs on your computer.",
+            ),
+        );
+        self.card(BODY_TOP, SYSTEM_ROW_H, 5);
         let at = |i| row(self.state.client_w, BODY_TOP, SYSTEM_ROW_H, i);
         self.toggle_row(
             ControlHit::ToggleLaunchAtLogin,
             "\u{E7E8}",
-            "Khởi động cùng Windows",
-            "Chạy ngầm ở khay hệ thống, PrintScreen luôn sẵn sàng",
+            tr("Khởi động cùng Windows", "Start with Windows"),
+            tr(
+                "Chạy ngầm ở khay hệ thống, PrintScreen luôn sẵn sàng",
+                "Runs in the system tray, PrintScreen is always ready",
+            ),
         );
         self.row_text(
             at(1),
             "\u{E706}",
-            "Giao diện",
-            "Áp dụng cho cửa sổ này và trình chỉnh sửa ảnh",
+            tr("Giao diện", "Theme"),
+            tr(
+                "Áp dụng cho cửa sổ này và trình chỉnh sửa ảnh",
+                "Applies to this window and the image editor",
+            ),
             170.0,
         );
-        self.segmented(
-            &THEMES.map(|(t, label)| (ControlHit::Theme(t), label, self.state.settings.theme == t)),
-        );
+        self.segmented(&THEMES.map(|t| {
+            let label = match t {
+                AppTheme::Light => tr("Sáng", "Light"),
+                AppTheme::Dark => tr("Tối", "Dark"),
+            };
+            (ControlHit::Theme(t), label, self.state.settings.theme == t)
+        }));
+        // Named in their own language so either reader can find the way back.
         self.row_text(
             at(2),
+            "\u{E774}",
+            tr("Ngôn ngữ", "Language"),
+            tr(
+                "Đổi ngay cho toàn bộ ứng dụng",
+                "Changes the whole app immediately",
+            ),
+            200.0,
+        );
+        self.segmented(&LANGUAGES.map(|l| {
+            let name = if l.is_english() {
+                "English"
+            } else {
+                "Tiếng Việt"
+            };
+            let active = self.state.settings.language.is_english() == l.is_english();
+            (ControlHit::Language(l), name, active)
+        }));
+        self.row_text(
+            at(3),
             "\u{E8B7}",
-            "Thư mục lưu",
+            tr("Thư mục lưu", "Save folder"),
             &self.state.settings.save_dir.display().to_string(),
             126.0,
         );
-        self.button(ControlHit::OpenSaveFolder, "Mở thư mục");
+        self.button(ControlHit::OpenSaveFolder, tr("Mở thư mục", "Open folder"));
         self.row_text(
-            at(3),
+            at(4),
             "\u{E756}",
-            "Lệnh ss",
-            "Gõ ss trong Win+R hoặc ô tìm kiếm để chụp ngay",
+            tr("Lệnh ss", "The ss command"),
+            tr(
+                "Gõ ss trong Win+R hoặc ô tìm kiếm để chụp ngay",
+                "Type ss in Win+R or Search to capture",
+            ),
             204.0,
         );
-        self.button(ControlHit::RegisterAlias, "Đăng ký");
-        self.button(ControlHit::UnregisterAlias, "Gỡ");
+        self.button(ControlHit::RegisterAlias, tr("Đăng ký", "Register"));
+        self.button(ControlHit::UnregisterAlias, tr("Gỡ", "Remove"));
     }
 }
 

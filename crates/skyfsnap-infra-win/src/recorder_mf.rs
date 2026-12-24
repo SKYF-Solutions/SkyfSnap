@@ -10,6 +10,7 @@
 //! - Floating Light-Mode HiDPI Recording Mini-Bar uses `WDA_EXCLUDEFROMCAPTURE` so the controls
 //!   are completely invisible in the recorded video.
 
+use skyfsnap_domain::i18n::tr;
 use std::cell::RefCell;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
@@ -1277,7 +1278,11 @@ unsafe fn paint_hud(state: &HudState) {
                         rt,
                         &state.gfx.font_btn,
                         &dark_txt,
-                        if paused { "Tiếp" } else { "Pause" },
+                        if paused {
+                            tr("Tiếp", "Resume")
+                        } else {
+                            tr("Tạm dừng", tr("Pause", "Pause"))
+                        },
                         D2D_RECT_F {
                             left: r.left,
                             top: r.top + 8.0,
@@ -1292,7 +1297,7 @@ unsafe fn paint_hud(state: &HudState) {
                         rt,
                         &state.gfx.font_btn,
                         &white,
-                        "Dừng & Copy",
+                        tr("Dừng & Copy", "Stop & copy"),
                         D2D_RECT_F {
                             left: r.left,
                             top: r.top + 8.0,
@@ -1307,7 +1312,7 @@ unsafe fn paint_hud(state: &HudState) {
                         rt,
                         &state.gfx.font_btn,
                         &dark_txt,
-                        "Hủy",
+                        tr("Hủy", "Cancel"),
                         D2D_RECT_F {
                             left: r.left,
                             top: r.top + 8.0,

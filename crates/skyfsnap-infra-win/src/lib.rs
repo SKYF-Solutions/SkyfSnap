@@ -55,6 +55,15 @@ pub fn enable_per_monitor_dpi_v2() {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
 }
 
+/// Whether Windows itself is displayed in Vietnamese for this user.
+#[cfg(windows)]
+pub fn system_language_is_vietnamese() -> bool {
+    const LANG_VIETNAMESE: u16 = 0x2A;
+    // SAFETY: Takes no arguments and only reads a user preference.
+    let id = unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() };
+    id & 0x3FF == LANG_VIETNAMESE
+}
+
 /// Configure Windows 10/11 title bar theme (Light or Dark) and return effective monitor DPI (`96`, `120`, `144`, `192`...).
 #[cfg(windows)]
 pub(crate) fn configure_window_theme_and_dpi(

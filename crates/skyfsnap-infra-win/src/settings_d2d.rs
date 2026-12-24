@@ -2,6 +2,8 @@
 //!
 //! Geometry and painting live in `settings_view`. Every change is saved and applied immediately.
 
+use skyfsnap_domain::i18n::{tr, use_language, LanguageChoice};
+use skyfsnap_domain::tf;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::time::{Duration, Instant};
@@ -30,12 +32,12 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetMessageW,
     KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassW, SetForegroundWindow,
-    SetTimer, SetWindowPos, ShowWindow, SystemParametersInfoW, TranslateMessage, UnregisterClassW,
-    CS_HREDRAW, CS_VREDRAW, IDC_ARROW, MSG, SPI_GETCLIENTAREAANIMATION, SPI_GETWORKAREA,
-    SWP_NOACTIVATE, SWP_NOZORDER, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WM_CLOSE,
-    WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONUP, WM_MOUSEMOVE,
-    WM_PAINT, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER, WNDCLASSW, WS_CAPTION, WS_MINIMIZEBOX,
-    WS_OVERLAPPED, WS_SYSMENU,
+    SetTimer, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW, TranslateMessage,
+    UnregisterClassW, CS_HREDRAW, CS_VREDRAW, IDC_ARROW, MSG, SPI_GETCLIENTAREAANIMATION,
+    SPI_GETWORKAREA, SWP_NOACTIVATE, SWP_NOZORDER, SW_SHOW, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+    WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONUP,
+    WM_MOUSEMOVE, WM_PAINT, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER, WNDCLASSW, WS_CAPTION,
+    WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
 };
 
 use crate::configure_window_theme_and_dpi;
@@ -123,6 +125,7 @@ pub(crate) enum ControlHit {
     ToggleCopyVideoFile,
     ToggleLaunchAtLogin,
     Theme(AppTheme),
+    Language(LanguageChoice),
     BgPreset(usize),
     BgPad(u32),
     Format(ImageFormat),
@@ -132,13 +135,23 @@ pub(crate) enum ControlHit {
     EditHotkey(usize),
 }
 
-pub(crate) const EDITABLE_HOTKEYS: [(AppAction, &str); 5] = [
-    (AppAction::CaptureRegion, "Chụp vùng"),
-    (AppAction::RecordRegion, "Quay video"),
-    (AppAction::CaptureScrolling, "Chụp cuộn trang"),
-    (AppAction::OcrRegion, "Đọc chữ, quét QR"),
-    (AppAction::PinClipboard, "Ghim ảnh"),
+pub(crate) const EDITABLE_HOTKEYS: [AppAction; 5] = [
+    AppAction::CaptureRegion,
+    AppAction::RecordRegion,
+    AppAction::CaptureScrolling,
+    AppAction::OcrRegion,
+    AppAction::PinClipboard,
 ];
+
+pub(crate) fn hotkey_name(action: AppAction) -> &'static str {
+    match action {
+        AppAction::CaptureRegion => tr("Chụp vùng", "Capture region"),
+        AppAction::RecordRegion => tr("Quay video", "Record video"),
+        AppAction::CaptureScrolling => tr("Chụp cuộn trang", "Scrolling capture"),
+        AppAction::OcrRegion => tr("Đọc chữ, quét QR", "Read text, scan QR"),
+        _ => tr("Ghim ảnh", "Pin image"),
+    }
+}
 
 pub(crate) struct SettingsState {
     pub(crate) settings: AppSettings,
@@ -257,6 +270,10 @@ fn refresh(hwnd: HWND) {
     }
 }
 
+fn window_title() -> &'static str {
+    tr("SkyfSnap — Cài đặt", "SkyfSnap — Settings")
+}
+
 fn run_settings_window(current: AppSettings, callbacks: SettingsCallbacks) -> AppResult<()> {
     let class_name = format!(
         "skyfSnap_SettingsD2D_{}",
@@ -265,7 +282,7 @@ fn run_settings_window(current: AppSettings, callbacks: SettingsCallbacks) -> Ap
             .map_or(0, |d| d.as_nanos())
     );
     let class_wide = encode_wide(&class_name);
-    let title_wide = encode_wide("SkyfSnap — Cài đặt");
+    let title_wide = encode_wide(window_title());
 
     let hmodule = unsafe { GetModuleHandleW(None) }
         .map_err(|e| ApplicationError::Overlay(format!("GetModuleHandleW: {e}")))?;
@@ -566,16 +583,26 @@ fn record_hotkey(state: &mut SettingsState, slot_idx: usize, vk: u16) {
         }
     }
     if mods.is_empty() && key != KeyCode::PrintScreen {
-        state.say("Phím tắt cần kèm Ctrl, Alt hoặc Shift", true);
+        state.say(
+            tr(
+                "Phím tắt cần kèm Ctrl, Alt hoặc Shift",
+                "A shortcut needs Ctrl, Alt or Shift",
+            ),
+            true,
+        );
         return;
     }
-    let (action, label) = EDITABLE_HOTKEYS[slot_idx];
+    let action = EDITABLE_HOTKEYS[slot_idx];
+    let label = hotkey_name(action);
     apply_hotkey_update(state, action, label, mods, key);
     state.editing_hotkey = None;
 }
 
 fn handle_control_click(hwnd: HWND, state: &mut SettingsState, hit: ControlHit) {
-    let on_off = |on: bool, what: &str| format!("Đã {} {what}", if on { "bật" } else { "tắt" });
+    let on_off = |on: bool, what: &str| match on {
+        true => tf!("Đã bật {what}", "Turned on: {what}"),
+        false => tf!("Đã tắt {what}", "Turned off: {what}"),
+    };
     match hit {
         ControlHit::Nav(page) => {
             if page != state.page {
@@ -604,101 +631,180 @@ fn handle_control_click(hwnd: HWND, state: &mut SettingsState, hit: ControlHit) 
         ControlHit::ToggleOpenEditor => {
             let v = &mut state.settings.open_editor_after_capture;
             *v = !*v;
-            let msg = on_off(*v, "mở trình chỉnh sửa sau khi chụp");
+            let msg = on_off(
+                *v,
+                tr(
+                    "mở trình chỉnh sửa sau khi chụp",
+                    "open the editor after capture",
+                ),
+            );
             persist_settings(state, msg);
         }
         ControlHit::ToggleBeautifier => {
             let v = &mut state.settings.beautifier.enabled;
             *v = !*v;
-            let msg = on_off(*v, "khung nền");
+            let msg = on_off(*v, tr("khung nền", "backdrop"));
             persist_settings(state, msg);
         }
         ControlHit::ToggleAutoCopy => {
             let v = &mut state.settings.auto_copy_clipboard;
             *v = !*v;
-            let msg = on_off(*v, "tự sao chép ảnh");
+            let msg = on_off(*v, tr("tự sao chép ảnh", "copy images automatically"));
             persist_settings(state, msg);
         }
         ControlHit::ToggleInstantRelease => {
             let v = &mut state.settings.instant_copy_on_release;
             *v = !*v;
-            let msg = on_off(*v, "chụp ngay khi thả chuột");
+            let msg = on_off(
+                *v,
+                tr("chụp ngay khi thả chuột", "capture on mouse release"),
+            );
             persist_settings(state, msg);
         }
         ControlHit::ToggleAutoSave => {
             let v = &mut state.settings.auto_save;
             *v = !*v;
-            let msg = on_off(*v, "tự lưu thành file");
+            let msg = on_off(*v, tr("tự lưu thành file", "save to a file automatically"));
             persist_settings(state, msg);
         }
         ControlHit::TogglePreviewToast => {
             let v = &mut state.settings.show_preview_toast;
             *v = !*v;
-            let msg = on_off(*v, "ảnh thu nhỏ ở góc màn hình");
+            let msg = on_off(*v, tr("ảnh thu nhỏ ở góc màn hình", "corner thumbnail"));
             persist_settings(state, msg);
         }
         ControlHit::ToggleRecordAudio => {
             let v = &mut state.settings.recording.record_audio;
             *v = !*v;
-            let msg = on_off(*v, "ghi âm thanh máy tính");
+            let msg = on_off(*v, tr("ghi âm thanh máy tính", "record computer audio"));
             persist_settings(state, msg);
         }
         ControlHit::ToggleShowCursor => {
             let v = &mut state.settings.recording.show_cursor;
             *v = !*v;
-            let msg = on_off(*v, "hiện con trỏ trong video");
+            let msg = on_off(
+                *v,
+                tr("hiện con trỏ trong video", "show the pointer in videos"),
+            );
             persist_settings(state, msg);
         }
         ControlHit::ToggleCopyVideoFile => {
             let v = &mut state.settings.recording.auto_copy_file_to_clipboard;
             *v = !*v;
-            let msg = on_off(*v, "tự sao chép file video");
+            let msg = on_off(
+                *v,
+                tr(
+                    "tự sao chép file video",
+                    "copy the video file automatically",
+                ),
+            );
             persist_settings(state, msg);
         }
         ControlHit::ToggleLaunchAtLogin => {
             let v = &mut state.settings.launch_at_login;
             *v = !*v;
-            let msg = on_off(*v, "khởi động cùng Windows");
+            let msg = on_off(*v, tr("khởi động cùng Windows", "start with Windows"));
             persist_settings(state, msg);
         }
         ControlHit::Theme(theme) => {
             state.settings.theme = theme;
             let name = if theme == AppTheme::Dark {
-                "tối"
+                tr("tối", "dark")
             } else {
-                "sáng"
+                tr("sáng", "light")
             };
-            persist_settings(state, format!("Đã chuyển sang giao diện {name}"));
+            persist_settings(
+                state,
+                tf!(
+                    "Đã chuyển sang giao diện {name}",
+                    "Switched to the {name} theme"
+                ),
+            );
             apply_chrome(hwnd, state.settings.theme);
+        }
+        ControlHit::Language(language) => {
+            state.settings.language = language;
+            use_language(language);
+            persist_settings(
+                state,
+                tr("Đã chuyển sang tiếng Việt", "Switched to English").into(),
+            );
+            // Falls back to the old language when saving failed.
+            use_language(state.settings.language);
+            let title = encode_wide(window_title());
+            let _ = unsafe { SetWindowTextW(hwnd, PCWSTR(title.as_ptr())) };
         }
         ControlHit::BgPreset(idx) => {
             if let Some(&preset) = BackgroundPreset::ALL.get(idx) {
                 state.settings.beautifier.enabled = true;
                 state.settings.beautifier.preset = preset;
-                persist_settings(state, format!("Khung nền: {}", preset.display_name()));
+                persist_settings(
+                    state,
+                    tf!("Khung nền: {}", "Backdrop: {}", preset.display_name()),
+                );
             }
         }
         ControlHit::BgPad(pad) => {
             state.settings.beautifier.enabled = true;
             state.settings.beautifier.padding = pad;
-            persist_settings(state, "Đã đổi độ rộng viền".to_string());
+            persist_settings(
+                state,
+                tr("Đã đổi độ rộng viền", "Padding changed").to_string(),
+            );
         }
         ControlHit::Format(format) => {
             state.settings.default_format = format;
             let name = format.extension().to_uppercase();
-            persist_settings(state, format!("Ảnh mới sẽ được lưu dạng {name}"));
+            persist_settings(
+                state,
+                tf!(
+                    "Ảnh mới sẽ được lưu dạng {name}",
+                    "New images will be saved as {name}"
+                ),
+            );
         }
         ControlHit::Video(preset) => {
             state.settings.recording.preset = preset;
-            persist_settings(state, format!("Kiểu quay: {}", preset.display_name()));
+            persist_settings(
+                state,
+                tf!(
+                    "Kiểu quay: {}",
+                    "Recording style: {}",
+                    preset.display_name()
+                ),
+            );
         }
         ControlHit::RegisterAlias => match (state.callbacks.on_register_alias)() {
-            Ok(_) => state.say("Đã đăng ký lệnh ss. Thử Win+R rồi gõ ss", false),
-            Err(e) => state.say(format!("Chưa đăng ký được lệnh ss: {e}"), true),
+            Ok(_) => state.say(
+                tr(
+                    "Đã đăng ký lệnh ss. Thử Win+R rồi gõ ss",
+                    "Registered the ss command. Try Win+R, then type ss",
+                ),
+                false,
+            ),
+            Err(e) => state.say(
+                tf!(
+                    "Chưa đăng ký được lệnh ss: {e}",
+                    "Couldn't register the ss command: {e}"
+                ),
+                true,
+            ),
         },
         ControlHit::UnregisterAlias => match (state.callbacks.on_unregister_alias)() {
-            Ok(_) => state.say("Đã gỡ lệnh ss và lối tắt trong Start Menu", false),
-            Err(e) => state.say(format!("Chưa gỡ được lệnh ss: {e}"), true),
+            Ok(_) => state.say(
+                tr(
+                    "Đã gỡ lệnh ss và lối tắt trong Start Menu",
+                    "Removed the ss command and its Start Menu shortcut",
+                ),
+                false,
+            ),
+            Err(e) => state.say(
+                tf!(
+                    "Chưa gỡ được lệnh ss: {e}",
+                    "Couldn't remove the ss command: {e}"
+                ),
+                true,
+            ),
         },
         ControlHit::EditHotkey(idx) => state.editing_hotkey = Some(idx),
     }
@@ -774,7 +880,7 @@ fn persist_settings(state: &mut SettingsState, message: String) {
         }
         Err(e) => {
             state.settings = state.saved.clone();
-            state.say(format!("Chưa lưu được: {e}"), true);
+            state.say(tf!("Chưa lưu được: {e}", "Couldn't save: {e}"), true);
         }
     }
 }

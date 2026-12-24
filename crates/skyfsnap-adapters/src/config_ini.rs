@@ -8,6 +8,7 @@ use skyfsnap_application::ports::system::ConfigRepositoryPort;
 use skyfsnap_domain::action::AppAction;
 use skyfsnap_domain::beautifier::BackgroundPreset;
 use skyfsnap_domain::hotkey::{default_hotkeys, HotkeyBinding};
+use skyfsnap_domain::i18n::LanguageChoice;
 use skyfsnap_domain::recording::VideoPreset;
 use skyfsnap_domain::settings::{AppSettings, AppTheme, FilenameTemplate, ImageFormat};
 
@@ -77,6 +78,7 @@ impl IniConfigRepository {
         ));
         out.push_str(&format!("launch_at_login={}\n", settings.launch_at_login));
         out.push_str(&format!("theme={}\n", settings.theme.as_str()));
+        out.push_str(&format!("language={}\n", settings.language.as_str()));
         out.push_str(&format!(
             "beautifier_enabled={}\n",
             settings.beautifier.enabled
@@ -142,6 +144,8 @@ impl IniConfigRepository {
 
     pub fn parse(input: &str) -> AppSettings {
         let mut settings = default_os_settings();
+        // Files from before the language setting belong to people using the Vietnamese interface.
+        settings.language = LanguageChoice::Vietnamese;
         let mut parsed_hotkeys: Vec<HotkeyBinding> = Vec::new();
         let mut disabled_hotkeys: Vec<&str> = Vec::new();
         let mut next_id = 1;
@@ -199,6 +203,11 @@ impl IniConfigRepository {
                 "launch_at_login" => {
                     if let Some(b) = parse_bool(v) {
                         settings.launch_at_login = b;
+                    }
+                }
+                "language" => {
+                    if let Some(l) = LanguageChoice::parse(v) {
+                        settings.language = l;
                     }
                 }
                 "theme" => {

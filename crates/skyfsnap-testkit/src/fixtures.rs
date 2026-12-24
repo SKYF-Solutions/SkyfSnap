@@ -40,6 +40,7 @@ pub fn sample_settings() -> AppSettings {
         show_preview_toast: false,
         launch_at_login: false,
         theme: AppTheme::Light,
+        language: skyfsnap_domain::i18n::LanguageChoice::Vietnamese,
         beautifier: BeautifierConfig::default(),
         recording: RecordingConfig::default(),
         post_action_command: String::new(),

@@ -90,3 +90,19 @@ fn hotkey_disabled_with_none_stays_disabled_after_roundtrip() {
     assert!(chords(&again, AppAction::PinClipboard).is_empty());
     assert_eq!(again.hotkeys.len(), parsed.hotkeys.len());
 }
+
+#[test]
+fn language_follows_windows_on_new_installs_but_stays_vietnamese_for_older_configs() {
+    use skyfsnap_domain::i18n::LanguageChoice;
+
+    let older = IniConfigRepository::parse("theme=dark\n");
+    assert_eq!(older.language, LanguageChoice::Vietnamese);
+
+    let mut settings = AppSettings::default();
+    assert_eq!(settings.language, LanguageChoice::Auto);
+    for choice in [LanguageChoice::Auto, LanguageChoice::English] {
+        settings.language = choice;
+        let saved = IniConfigRepository::serialize(&settings);
+        assert_eq!(IniConfigRepository::parse(&saved).language, choice);
+    }
+}

@@ -8,6 +8,7 @@
 use skyfsnap_domain::annotation::{AnnotationShape, ToolKind, PALETTE_COLORS};
 use skyfsnap_domain::beautifier::BackgroundPreset;
 use skyfsnap_domain::color::ColorRgba;
+use skyfsnap_domain::i18n::tr;
 use skyfsnap_domain::settings::AppTheme;
 use windows::core::{w, HSTRING};
 use windows::Win32::Graphics::Direct2D::Common::{
@@ -138,38 +139,57 @@ fn tool_index(tool: ToolKind) -> f32 {
 
 pub(super) fn tool_name(tool: ToolKind) -> (&'static str, &'static str) {
     match tool {
-        ToolKind::Select => ("Chọn", "V"),
-        ToolKind::Freehand => ("Bút vẽ", "P"),
-        ToolKind::Highlighter => ("Tô sáng", "H"),
-        ToolKind::Arrow => ("Mũi tên", "A"),
-        ToolKind::Rectangle => ("Khung", "R"),
-        ToolKind::Ellipse => ("Hình tròn", ""),
-        ToolKind::Text => ("Chữ", "T"),
-        ToolKind::StepBadge => ("Đánh số", "N"),
-        ToolKind::Blur => ("Làm mờ", "B"),
-        ToolKind::Spotlight => ("Tiêu điểm", "S"),
+        ToolKind::Select => (tr("Chọn", "Select"), "V"),
+        ToolKind::Freehand => (tr("Bút vẽ", "Pen"), "P"),
+        ToolKind::Highlighter => (tr("Tô sáng", "Highlight"), "H"),
+        ToolKind::Arrow => (tr("Mũi tên", "Arrow"), "A"),
+        ToolKind::Rectangle => (tr("Khung", "Box"), "R"),
+        ToolKind::Ellipse => (tr("Hình tròn", "Ellipse"), ""),
+        ToolKind::Text => (tr("Chữ", "Text"), "T"),
+        ToolKind::StepBadge => (tr("Đánh số", "Number"), "N"),
+        ToolKind::Blur => (tr("Làm mờ", "Blur"), "B"),
+        ToolKind::Spotlight => (tr("Tiêu điểm", "Spotlight"), "S"),
     }
 }
 
 fn tooltip(hit: ToolbarHit) -> Option<&'static str> {
     Some(match hit {
-        ToolbarHit::NewCapture => "Chụp một vùng khác",
-        ToolbarHit::SwitchRecordVideo => "Quay video một vùng",
-        ToolbarHit::SwitchScrollCapture => "Chụp cả trang dài",
-        ToolbarHit::SwitchOcr => "Lấy chữ từ màn hình",
-        ToolbarHit::Undo => "Hoàn tác  ·  Ctrl+Z",
-        ToolbarHit::Redo => "Làm lại  ·  Ctrl+Y",
-        ToolbarHit::Pin => "Ghim ảnh lên màn hình",
-        ToolbarHit::Settings => "Cài đặt",
-        ToolbarHit::Save => "Lưu thành file  ·  Ctrl+S",
-        ToolbarHit::Copy => "Sao chép ảnh  ·  Ctrl+C",
-        ToolbarHit::SizeSlider => "Độ dày nét  ·  lăn chuột",
-        ToolbarHit::ToggleBg => "Bật / tắt khung nền  ·  G để đổi màu",
+        ToolbarHit::NewCapture => tr("Chụp một vùng khác", "Capture another region"),
+        ToolbarHit::SwitchRecordVideo => tr("Quay video một vùng", "Record a region"),
+        ToolbarHit::SwitchScrollCapture => tr("Chụp cả trang dài", "Capture a long page"),
+        ToolbarHit::SwitchOcr => tr("Lấy chữ từ màn hình", "Copy text from the screen"),
+        ToolbarHit::Undo => tr("Hoàn tác  ·  Ctrl+Z", "Undo  ·  Ctrl+Z"),
+        ToolbarHit::Redo => tr("Làm lại  ·  Ctrl+Y", "Redo  ·  Ctrl+Y"),
+        ToolbarHit::Pin => tr("Ghim ảnh lên màn hình", "Pin the image on screen"),
+        ToolbarHit::Settings => tr("Cài đặt", "Settings"),
+        ToolbarHit::Save => tr("Lưu thành file  ·  Ctrl+S", "Save to a file  ·  Ctrl+S"),
+        ToolbarHit::Copy => tr("Sao chép ảnh  ·  Ctrl+C", "Copy the image  ·  Ctrl+C"),
+        ToolbarHit::SizeSlider => tr("Độ dày nét  ·  lăn chuột", "Stroke size  ·  scroll"),
+        ToolbarHit::ToggleBg => tr(
+            "Bật / tắt khung nền  ·  G để đổi màu",
+            "Backdrop on / off  ·  G to change color",
+        ),
         ToolbarHit::BgPreset(i) => BackgroundPreset::ALL.get(i)?.display_name(),
-        ToolbarHit::SmartRedact => "Tự che email, số điện thoại, IP, khóa API",
-        ToolbarHit::ScanQr => "Đọc mã QR trong ảnh",
+        ToolbarHit::SmartRedact => tr(
+            "Tự che email, số điện thoại, IP, khóa API",
+            "Hide emails, phone numbers, IPs and API keys",
+        ),
+        ToolbarHit::ScanQr => tr("Đọc mã QR trong ảnh", "Read QR codes in the image"),
         ToolbarHit::Tool(_) | ToolbarHit::Color(_) => return None,
     })
+}
+
+/// Status messages carry their kind in their first words.
+pub(super) fn is_error_message(message: &str) -> bool {
+    message.starts_with("Lỗi") || message.starts_with("Couldn't")
+}
+
+fn is_done_message(message: &str) -> bool {
+    [
+        "Đã", "Copied", "Saved", "Pinned", "Deleted", "Redacted", "Canceled",
+    ]
+    .iter()
+    .any(|start| message.starts_with(start))
 }
 
 // --- Animation ----------------------------------------------------------------------------------
@@ -477,9 +497,15 @@ impl Cx<'_> {
         let p = &self.p;
         let st = self.state;
         match hit {
-            ToolbarHit::NewCapture => self.action(r, hit, "\u{E722}", "Chụp mới", &p.accent),
-            ToolbarHit::SwitchRecordVideo => self.action(r, hit, "\u{E714}", "Quay", &p.record),
-            ToolbarHit::SwitchScrollCapture => self.action(r, hit, "\u{EC8F}", "Cuộn", &p.muted),
+            ToolbarHit::NewCapture => {
+                self.action(r, hit, "\u{E722}", tr("Chụp mới", "New"), &p.accent)
+            }
+            ToolbarHit::SwitchRecordVideo => {
+                self.action(r, hit, "\u{E714}", tr("Quay", "Record"), &p.record)
+            }
+            ToolbarHit::SwitchScrollCapture => {
+                self.action(r, hit, "\u{EC8F}", tr("Cuộn", "Scroll"), &p.muted)
+            }
             ToolbarHit::SwitchOcr => self.action(r, hit, "\u{E8D2}", "OCR", &p.muted),
             ToolbarHit::Undo => self.icon_button(r, hit, "\u{E7A7}", st.canvas.can_undo()),
             ToolbarHit::Redo => self.icon_button(r, hit, "\u{E7A6}", st.canvas.can_redo()),
@@ -488,7 +514,7 @@ impl Cx<'_> {
             ToolbarHit::Save => {
                 self.fill(r, 9.0, &p.card);
                 self.stroke(r, 9.0, &p.line, 1.0);
-                self.action(r, hit, "\u{E74E}", "Lưu", &p.muted);
+                self.action(r, hit, "\u{E74E}", tr("Lưu", "Save"), &p.muted);
             }
             ToolbarHit::Copy => {
                 let grad = self.accent(r)?;
@@ -497,11 +523,13 @@ impl Cx<'_> {
                     let glow = solid(self.rt, 0xFFFFFF, 0.16)?;
                     self.fill(r, 9.0, &glow);
                 }
-                self.icon_label(r, "\u{E8C8}", "Sao chép", &p.white, &p.white);
+                self.icon_label(r, "\u{E8C8}", tr("Sao chép", "Copy"), &p.white, &p.white);
             }
             ToolbarHit::Tool(tool) => self.tool(r, hit, tool),
-            ToolbarHit::SmartRedact => self.rail_action(r, hit, "\u{E72E}", "Che tự động"),
-            ToolbarHit::ScanQr => self.rail_action(r, hit, "\u{ED14}", "Quét QR"),
+            ToolbarHit::SmartRedact => {
+                self.rail_action(r, hit, "\u{E72E}", tr("Che tự động", "Auto redact"))
+            }
+            ToolbarHit::ScanQr => self.rail_action(r, hit, "\u{ED14}", tr("Quét QR", "Scan QR")),
             ToolbarHit::Color(idx) => self.swatch(r, hit, idx)?,
             ToolbarHit::SizeSlider => self.slider(r)?,
             ToolbarHit::ToggleBg => self.background_switch(r, hit)?,
@@ -713,7 +741,7 @@ impl Cx<'_> {
         self.text(
             &self.f.body,
             &p.fg,
-            "Khung nền",
+            tr("Khung nền", "Backdrop"),
             rect(r.left + 8.0, r.top - 1.0, r.right - 40.0, r.bottom - 1.0),
         );
         let t = self.state.anim.bg;
@@ -779,10 +807,10 @@ impl Cx<'_> {
         let x = (sheet.left + sheet.right - w) * 0.5;
         // Rises from behind the bottom edge of the sheet and fades with it.
         let y = sheet.bottom - 46.0 + (1.0 - t) * 14.0;
-        let is_error = message.starts_with("Lỗi");
+        let is_error = is_error_message(message);
         let (glyph, tint) = if is_error {
             ("\u{E7BA}", &p.danger)
-        } else if message.starts_with("Đã") {
+        } else if is_done_message(message) {
             ("\u{E73E}", &p.accent)
         } else {
             ("\u{E946}", &p.accent)

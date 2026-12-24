@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <code>~980 KB EXE</code> &bull; <code>~568 KB Portable ZIP</code> &bull; <code>~1.9 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>88/88 Tests</code>
+  <code>~980 KB EXE</code> &bull; <code>~568 KB Portable ZIP</code> &bull; <code>~1.9 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>90/90 Tests</code>
 </p>
 
 <p align="center">
@@ -58,7 +58,7 @@
 
 ## Hình ảnh
 
-> Báo cáo trong ảnh là dữ liệu mẫu.
+> Báo cáo trong ảnh là dữ liệu mẫu. Giao diện có tiếng Việt và tiếng Anh: **Cài đặt → Hệ thống → Ngôn ngữ**.
 
 ### Một phím cho mọi kiểu chụp
 
@@ -99,7 +99,7 @@ Cực quang, Hoàng hôn, Đại dương, Sương mai, Nửa đêm và Trong su�
 ## Build &amp; Kiểm thử từ mã nguồn
 
 ```powershell
-# Kiểm tra format, strict clippy và chạy toàn bộ 71 tests (gồm 100x leak test & 4K stress test)
+# Kiểm tra format, strict clippy và chạy toàn bộ 90 tests (gồm 100x leak test & 4K stress test)
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

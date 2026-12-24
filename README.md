@@ -14,11 +14,11 @@
 </p>
 
 <p align="center">
-  <code>~980 KB EXE</code> &bull; <code>~568 KB Portable ZIP</code> &bull; <code>~1.9 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>88/88 Tests</code>
+  <code>~980 KB EXE</code> &bull; <code>~568 KB Portable ZIP</code> &bull; <code>~1.9 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>90/90 Tests</code>
 </p>
 
 <p align="center">
-  <img src="docs/images/editor.png" alt="Preview editor with a highlighted title, box, step badges, arrow, text and blurred emails" width="860" />
+  <img src="docs/images/en/editor.png" alt="Preview editor with a highlighted title, box, step badges, arrow, text and blurred emails" width="860" />
 </p>
 
 ---
@@ -58,17 +58,17 @@
 
 ## Screenshots
 
-> The app interface is currently in Vietnamese. The report shown is sample data.
+> The report shown is sample data. The interface is available in English and Vietnamese: **Settings → System → Language**.
 
 ### One key, every capture mode
 
 `PrintScreen` freezes the screen and shows the mode bar: capture, record video, scroll, OCR / QR, pin and settings. Drag to select; the magnifier shows the exact pixel and its color.
 
 <p align="center">
-  <img src="docs/images/mode-bar.png" alt="Mode bar with the six capture modes" width="620" />
+  <img src="docs/images/en/mode-bar.png" alt="Mode bar with the six capture modes" width="620" />
 </p>
 <p align="center">
-  <img src="docs/images/capture.png" alt="Selecting a chart on screen, with the size label and pixel magnifier" width="760" />
+  <img src="docs/images/en/capture.png" alt="Selecting a chart on screen, with the size label and pixel magnifier" width="760" />
 </p>
 
 ### Backdrops
@@ -82,8 +82,8 @@ Aurora, Sunset, Ocean, Mist, Midnight and Transparent. Off by default; press `G`
 ### Settings, light and dark
 
 <p align="center">
-  <img src="docs/images/settings-backdrop.png" alt="Backdrop settings in the light theme" width="49%" />
-  <img src="docs/images/settings-hotkeys.png" alt="Shortcut settings in the dark theme" width="49%" />
+  <img src="docs/images/en/settings-backdrop.png" alt="Backdrop settings in the light theme" width="49%" />
+  <img src="docs/images/en/settings-hotkeys.png" alt="Shortcut settings in the dark theme" width="49%" />
 </p>
 
 ---
@@ -99,7 +99,7 @@ Aurora, Sunset, Ocean, Mist, Midnight and Transparent. Off by default; press `G`
 ## Build &amp; Test from Source
 
 ```powershell
-# Format check, strict clippy (-D warnings), and full 88-test suite (incl. 100x leak & 4K stress tests)
+# Format check, strict clippy (-D warnings), and full 90-test suite (incl. 100x leak & 4K stress tests)
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

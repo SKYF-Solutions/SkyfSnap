@@ -2,6 +2,8 @@
 //! right after capture. Shows crisp aspect-preserving thumbnail, status (`Copied ✓`),
 //! one-click `Save` / `Copy` / `Close` buttons, hover-pause, and auto-dismiss after 5s.
 
+use skyfsnap_domain::i18n::tr;
+use skyfsnap_domain::tf;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -266,15 +268,26 @@ fn run_toast_window(
 
     let gfx = create_toast_gfx(hwnd, &image)?;
     let status_text = if saved_path.is_some() {
-        format!("Saved & Copied  •  {} × {}", image.width(), image.height())
+        tf!(
+            "Đã lưu và sao chép  •  {} × {}",
+            "Saved & Copied  •  {} × {}",
+            image.width(),
+            image.height()
+        )
     } else if copied_to_clipboard {
-        format!(
+        tf!(
+            "Đã sao chép  •  {} × {}",
             "Copied to Clipboard  •  {} × {}",
             image.width(),
             image.height()
         )
     } else {
-        format!("Captured  •  {} × {}", image.width(), image.height())
+        tf!(
+            "Đã chụp  •  {} × {}",
+            "Captured  •  {} × {}",
+            image.width(),
+            image.height()
+        )
     };
 
     let mut state = ToastState {
@@ -484,7 +497,7 @@ unsafe extern "system" fn toast_wnd_proc(
                         }
                         if let Some(ref path) = state.saved_path {
                             let _ = start_shell_file_drag(hwnd, path);
-                            state.status_text = "Kéo thả hoàn tất ✓".to_string();
+                            state.status_text = tr("Kéo thả hoàn tất ✓", "Dropped ✓").to_string();
                             let _ = unsafe { InvalidateRect(hwnd, None, false) };
                         }
                         return true;
@@ -523,10 +536,11 @@ unsafe extern "system" fn toast_wnd_proc(
                                         .unwrap_or("saved")
                                         .to_string();
                                     state.saved_path = Some(path);
-                                    state.status_text = format!("Saved: {name}");
+                                    state.status_text = tf!("Đã lưu: {name}", "Saved: {name}");
                                 }
                                 Err(_) => {
-                                    state.status_text = "Save failed".to_string();
+                                    state.status_text =
+                                        tr("Chưa lưu được", "Save failed").to_string();
                                 }
                             }
                             let _ = unsafe { InvalidateRect(hwnd, None, false) };
@@ -535,8 +549,12 @@ unsafe extern "system" fn toast_wnd_proc(
                     HoverTarget::Copy => {
                         if let Some(copy_fn) = state.on_copy.take() {
                             if copy_fn().is_ok() {
-                                state.status_text =
-                                    format!("Copied again  •  {} × {}", state.img_w, state.img_h);
+                                state.status_text = tf!(
+                                    "Đã sao chép lại  •  {} × {}",
+                                    "Copied again  •  {} × {}",
+                                    state.img_w,
+                                    state.img_h
+                                );
                             }
                             let _ = unsafe { InvalidateRect(hwnd, None, false) };
                         }
@@ -650,7 +668,11 @@ unsafe fn paint_toast(state: &ToastState) {
         );
 
         // Action buttons: Save, Copy, Close
-        let save_label = if state.saved { "Saved ✓" } else { "Save" };
+        let save_label = if state.saved {
+            tr("Đã lưu ✓", "Saved ✓")
+        } else {
+            tr("Lưu", "Save")
+        };
         draw_button(
             rt,
             btn_save_rect(),
@@ -678,7 +700,7 @@ unsafe fn paint_toast(state: &ToastState) {
             },
             &state.gfx.text_white,
             &state.gfx.font_btn,
-            "Copy",
+            tr("Sao chép", "Copy"),
         );
 
         draw_button(
@@ -691,7 +713,7 @@ unsafe fn paint_toast(state: &ToastState) {
             },
             &state.gfx.text_white,
             &state.gfx.font_btn,
-            "Close",
+            tr("Đóng", "Close"),
         );
 
         let _ = rt.EndDraw(None, None);
@@ -1132,7 +1154,7 @@ unsafe extern "system" fn status_toast_wnd_proc(
                             &state.accent_brush,
                             &state.text_white,
                             &state.font_btn,
-                            "Mở thư mục",
+                            tr("Mở thư mục", "Open folder"),
                         );
                     }
                     draw_button(
@@ -1146,7 +1168,7 @@ unsafe extern "system" fn status_toast_wnd_proc(
                         &state.btn_brush,
                         &state.text_primary,
                         &state.font_btn,
-                        "Đóng",
+                        tr("Đóng", "Close"),
                     );
                     let _ = rt.EndDraw(None, None);
                     let _ = EndPaint(hwnd, &ps);

@@ -4,6 +4,7 @@
 //! - Drag selection with Instant Copy on Release (Shift-hold to fine-tune / Ctrl+S to save)
 //! - Crisp 11x11 pixel magnifier loupe + `#RRGGBB` live Color Picker (`C` to copy HEX)
 
+use skyfsnap_domain::i18n::tr;
 use std::cell::RefCell;
 
 use skyfsnap_application::error::{AppResult, ApplicationError};
@@ -70,9 +71,9 @@ enum OverlayMode {
 impl OverlayMode {
     fn tag(self) -> &'static str {
         match self {
-            Self::Capture => "Ảnh",
+            Self::Capture => tr("Ảnh", "Image"),
             Self::RecordVideo => "Video",
-            Self::ScrollCapture => "Cuộn",
+            Self::ScrollCapture => tr("Cuộn", "Scroll"),
             Self::Ocr => "OCR",
         }
     }
@@ -415,20 +416,24 @@ fn top_bar_layout(
 ) -> (D2D_RECT_F, Vec<(D2D_RECT_F, TopPillHit, &'static str)>) {
     let s = state.ui_scale;
     let items_spec: [(TopPillHit, &str, f32); 6] = [
-        (TopPillHit::Mode(OverlayMode::Capture), "Chụp ảnh", 92.0),
+        (
+            TopPillHit::Mode(OverlayMode::Capture),
+            tr("Chụp ảnh", "Capture"),
+            92.0,
+        ),
         (
             TopPillHit::Mode(OverlayMode::RecordVideo),
-            "Quay Video",
+            tr("Quay Video", "Record video"),
             104.0,
         ),
         (
             TopPillHit::Mode(OverlayMode::ScrollCapture),
-            "Cuộn trang",
+            tr("Cuộn trang", "Scroll"),
             100.0,
         ),
         (TopPillHit::Mode(OverlayMode::Ocr), "OCR / QR", 88.0),
-        (TopPillHit::PinClipboard, "Ghim ảnh", 88.0),
-        (TopPillHit::OpenSettings, "Cài đặt", 76.0),
+        (TopPillHit::PinClipboard, tr("Ghim ảnh", "Pin image"), 88.0),
+        (TopPillHit::OpenSettings, tr("Cài đặt", "Settings"), 76.0),
     ];
 
     let gap = 6.0 * s;

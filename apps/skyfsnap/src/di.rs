@@ -1,6 +1,5 @@
 //! Composition Root: wires concrete OS infrastructure & adapters into application use cases.
 
-#[cfg(windows)]
 use std::path::Path;
 #[cfg(windows)]
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -46,9 +45,13 @@ use skyfsnap_application::use_cases::run_ocr::RunOcrUseCase;
 use skyfsnap_application::use_cases::scroll_capture::{ScrollCaptureOutcome, ScrollCaptureUseCase};
 use skyfsnap_domain::action::{AppAction, LaunchCommand};
 #[cfg(windows)]
+use skyfsnap_domain::i18n::{set_system_is_vietnamese, tr, use_language};
+#[cfg(windows)]
 use skyfsnap_domain::pii::detect_sensitive_regions;
 #[cfg(windows)]
 use skyfsnap_domain::settings::AppSettings;
+#[cfg(windows)]
+use skyfsnap_domain::tf;
 
 #[cfg(windows)]
 pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
@@ -103,6 +106,8 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
     let initial_settings = ManageSettingsUseCase::new(config_repo.as_ref(), startup_mgr.as_ref())
         .load()
         .unwrap_or_default();
+    set_system_is_vietnamese(skyfsnap_infra_win::system_language_is_vietnamese());
+    use_language(initial_settings.language);
     let live_settings = Arc::new(RwLock::new(initial_settings));
 
     let capture_uc = CaptureRegionUseCase::new(
@@ -245,8 +250,9 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
                     // Only a chord the user just picked blocks saving, not one that was already taken.
                     if let Some(hk) = failed.iter().find(|hk| !previous.contains(hk)) {
                         let _ = Win32TrayHost::reload_hotkeys(DEFAULT_WINDOW_CLASS, &previous);
-                        return Err(ApplicationError::TrayHost(format!(
+                        return Err(ApplicationError::TrayHost(tf!(
                             "{} đang bị ứng dụng khác dùng",
+                            "{} is used by another app",
                             hk.format()
                         )));
                     }
@@ -260,6 +266,7 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
                         return Err(e);
                     }
                 };
+                use_language(saved.language);
                 if let Ok(mut guard) = live_save.write() {
                     *guard = saved.clone();
                 }
@@ -314,7 +321,11 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
                                 );
                             }
                             Ok(RecordOutcome::Cancelled) => {}
-                            Err(e) => show_status_toast("Lỗi quay video", &e.to_string(), None),
+                            Err(e) => show_status_toast(
+                                tr("Lỗi quay video", "Couldn't record video"),
+                                &e.to_string(),
+                                None,
+                            ),
                         }
                     }
                     Ok(CaptureOutcome::DelegatedScrollRegion(rect)) => {
@@ -328,9 +339,11 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
                                 ));
                             }
                             Ok(ScrollCaptureOutcome::Cancelled) => {}
-                            Err(e) => {
-                                show_status_toast("Lỗi chụp cuộn trang", &e.to_string(), None)
-                            }
+                            Err(e) => show_status_toast(
+                                tr("Lỗi chụp cuộn trang", "Couldn't capture the scrolling page"),
+                                &e.to_string(),
+                                None,
+                            ),
                         }
                     }
                     Ok(CaptureOutcome::DelegatedOcrRegion { image, .. }) => {
@@ -383,7 +396,11 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
                 }
                 Ok(RecordOutcome::Cancelled) => {}
                 Err(e) => {
-                    show_status_toast("Lỗi quay video", &e.to_string(), None);
+                    show_status_toast(
+                        tr("Lỗi quay video", "Couldn't record video"),
+                        &e.to_string(),
+                        None,
+                    );
                 }
             },
             AppAction::PinClipboard => handle_pin_result(pin_uc.pin_from_clipboard()),
@@ -403,7 +420,11 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
                 }
                 Ok(ScrollCaptureOutcome::Cancelled) => {}
                 Err(e) => {
-                    show_status_toast("Lỗi chụp cuộn trang", &e.to_string(), None);
+                    show_status_toast(
+                        tr("Lỗi chụp cuộn trang", "Couldn't capture the scrolling page"),
+                        &e.to_string(),
+                        None,
+                    );
                 }
             },
             _ => {}
@@ -446,12 +467,16 @@ fn handle_recorded_video(
     };
     let secs = summary.duration_ms / 1000;
     let title = if copied_file_to_clipboard {
-        "Video sẵn sàng & Đã Copy file ✓"
+        tr(
+            "Video sẵn sàng & Đã Copy file ✓",
+            "Video ready, file copied ✓",
+        )
     } else {
-        "Đã lưu Video ✓"
+        tr("Đã lưu Video ✓", "Video saved ✓")
     };
-    let detail = format!(
+    let detail = tf!(
         "{} • {:02}:{:02} • {} — Ctrl+V để gửi ngay!",
+        "{} • {:02}:{:02} • {} • Ctrl+V to send it",
         settings.recording.preset.display_name(),
         secs / 60,
         secs % 60,
@@ -466,11 +491,18 @@ fn report_capture_error(res: AppResult<CaptureOutcome>) {
     match res {
         Ok(_) => {}
         Err(ApplicationError::NoLastRegion) => show_status_toast(
-            "Chưa có vùng chụp trước đó",
-            "Hãy chụp một vùng trước, rồi mới dùng Chụp lại vùng cũ.",
+            tr("Chưa có vùng chụp trước đó", "No previous region yet"),
+            tr(
+                "Hãy chụp một vùng trước, rồi mới dùng Chụp lại vùng cũ.",
+                "Capture a region first, then use Capture last region.",
+            ),
             None,
         ),
-        Err(e) => show_status_toast("Lỗi chụp màn hình", &e.to_string(), None),
+        Err(e) => show_status_toast(
+            tr("Lỗi chụp màn hình", "Couldn't capture the screen"),
+            &e.to_string(),
+            None,
+        ),
     }
 }
 
@@ -481,13 +513,20 @@ fn handle_pin_result(res: AppResult<bool>) {
         Ok(true) => {}
         Ok(false) => {
             show_status_toast(
-                "Clipboard chưa có ảnh",
-                "Chụp hoặc Copy một ảnh trước, rồi chọn Ghim ảnh để ghim nổi lên màn hình.",
+                tr("Clipboard chưa có ảnh", "No image in the clipboard"),
+                tr(
+                    "Chụp hoặc Copy một ảnh trước, rồi chọn Ghim ảnh để ghim nổi lên màn hình.",
+                    "Capture or copy an image first, then choose Pin image to keep it on screen.",
+                ),
                 None,
             );
         }
         Err(e) => {
-            show_status_toast("Lỗi ghim ảnh", &e.to_string(), None);
+            show_status_toast(
+                tr("Lỗi ghim ảnh", "Couldn't pin the image"),
+                &e.to_string(),
+                None,
+            );
         }
     }
 }
@@ -503,22 +542,29 @@ fn handle_ocr_result(res: AppResult<OcrRegionOutcome>) {
         }) => {
             let preview: String = text.replace('\n', " ").chars().take(72).collect();
             let title = if !qr_codes.is_empty() && word_count == 0 {
-                "Đã quét & Copy mã QR ✓"
+                tr("Đã quét & Copy mã QR ✓", "QR code copied ✓")
             } else {
-                "Đã trích xuất & Copy chữ (OCR) ✓"
+                tr("Đã trích xuất & Copy chữ (OCR) ✓", "Text copied (OCR) ✓")
             };
             show_status_toast(title, &preview, None);
         }
         Ok(OcrRegionOutcome::Empty) => {
             show_status_toast(
-                "Không nhận diện được chữ/QR",
-                "Hãy chọn vùng chứa chữ rõ nét hơn hoặc mã QR.",
+                tr("Không nhận diện được chữ/QR", "No text or QR code found"),
+                tr(
+                    "Hãy chọn vùng chứa chữ rõ nét hơn hoặc mã QR.",
+                    "Select an area with clearer text or a QR code.",
+                ),
                 None,
             );
         }
         Ok(OcrRegionOutcome::Cancelled) => {}
         Err(e) => {
-            show_status_toast("Lỗi OCR", &e.to_string(), None);
+            show_status_toast(
+                tr("Lỗi OCR", "Couldn't read text (OCR)"),
+                &e.to_string(),
+                None,
+            );
         }
     }
 }
