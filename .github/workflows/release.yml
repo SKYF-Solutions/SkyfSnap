@@ -60,6 +60,24 @@ jobs:
             ## SkyfSnap (`ss`) — Ultra-Fast Screenshot & Screen Recorder
             **Copyright © 2027 @skyf.vn**
 
+            **English** · Tiếng Việt ở bên dưới
+
+            ### What's new in v0.1.2
+            - **Edit after drawing** — text, step numbers, arrows, boxes, blur areas and strokes are now objects: drag to move, drag a round handle to resize, `Delete` to remove, double-click text to edit it.
+            - **Select tool (`V`)** — pick and move anything you have drawn; arrow keys nudge it.
+            - **New backdrops** — five mesh gradients (Aurora, Sunset, Ocean, Mist, Midnight) with a softer shadow and even padding on all sides.
+
+            ### Fixes
+            - Highlighter strokes no longer darken at their joints.
+            - Backdrop colours and shadow in the preview match the exported image.
+
+            ### Updating
+            Download the new version and install it over the old one; your settings are kept. A pastel backdrop you chose earlier switches to the closest new one.
+
+            ---
+
+            **Tiếng Việt**
+
             ### Có gì mới trong v0.1.2
             - **Chỉnh sửa sau khi vẽ** — chữ, số, mũi tên, khung, vùng mờ và nét vẽ đều là đối tượng: kéo để di chuyển, kéo chấm tròn để đổi cỡ, `Delete` để xóa, bấm đúp vào chữ để sửa.
             - **Công cụ Chọn (`V`)** — chọn và di chuyển mọi hình đã vẽ; phím mũi tên để nhích từng chút.
@@ -72,9 +90,11 @@ jobs:
             ### Cập nhật từ bản cũ
             Tải bản mới rồi cài đè lên, cài đặt cũ được giữ nguyên. Nền pastel đã chọn trước đây tự chuyển sang nền mới gần nhất.
 
-            ### Downloads
-            - **Windows Installer (`*-setup.exe`)**: Cài 1-click không cần quyền Admin, tự đăng ký alias `ss` & khởi động cùng Windows.
-            - **Windows Portable (`*-portable.zip`)**: Chạy thẳng không cần cài hoặc chạy `Install-skyfSnap.ps1`.
-            - **Standalone EXE (`SkyfSnap-*-windows-x64.exe`)**: 1 file `.exe` duy nhất chạy ngay.
+            ---
+
+            ### Downloads · Tải về
+            - **Windows Installer (`*-setup.exe`)**: One-click install, no admin rights needed; registers the `ss` alias and starts with Windows. / Cài 1-click không cần quyền Admin, tự đăng ký alias `ss` & khởi động cùng Windows.
+            - **Windows Portable (`*-portable.zip`)**: Runs without installing, or run `Install-skyfSnap.ps1`. / Chạy thẳng không cần cài hoặc chạy `Install-skyfSnap.ps1`.
+            - **Standalone EXE (`SkyfSnap-*-windows-x64.exe`)**: A single `.exe` file, ready to run. / 1 file `.exe` duy nhất chạy ngay.
           files: |
             release-assets/*
