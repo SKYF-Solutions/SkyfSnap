@@ -48,7 +48,7 @@
   - **Paint-Style Stroke Size Slider (`1px`–`24px`)** via drag, mouse wheel, or `[` / `]`.
   - **1-Click Showcase Background Beautifier:** 5 mesh gradients (Aurora, Sunset, Ocean, Mist, Midnight) &amp; Transparent + layered soft shadow + smooth `14px` rounded corners by default.
   - Infinite Undo/Redo + **Auto-Sync Clipboard** after every edit.
-- **Ultra-Small, Crisp Hardware Video &amp; Compact GIF:**
+- **Screen Recording to MP4 or GIF** (`Ctrl+Shift+R`, [see how it works](#record-your-screen)):
   - **Windows Media Foundation H.264 Main Profile (GPU)** + **WASAPI Loopback System Audio (AAC 128 kbps)** + **FastStart MP4** (`moov` before `mdat`) + **Adaptive VFR** (skips static frames for razor-sharp UI text at minimal file size).
   - **Pure-Rust Compact GIF** + **Auto-copy MP4/GIF to Clipboard (`CF_HDROP`)** so you can `Ctrl+V` videos straight into Discord, Slack, Telegram, or Zalo.
   - Floating Mini-Bar HUD excluded from recordings (`WDA_EXCLUDEFROMCAPTURE`).
@@ -72,6 +72,34 @@
 </p>
 <p align="center">
   <img src="docs/images/en/capture.png" alt="Selecting a chart on screen, with the size label and pixel magnifier" width="760" />
+</p>
+
+### Record your screen
+
+Press `Ctrl+Shift+R`, or `PrintScreen` and choose **Record video**, then drag over the area to record.
+
+<p align="center">
+  <img src="docs/images/en/record-select.png" alt="Selecting an area to record, with an orange-red frame" width="760" />
+</p>
+
+A small bar shows the time and lets you pause, stop or cancel. It never appears in the video. Keys: `Space` pauses, `Enter` or `F9` stops, `Esc` cancels.
+
+<p align="center">
+  <img src="docs/images/en/record-bar.png" alt="Recording bar with time, format, size and the Pause, Stop and Cancel buttons" width="500" />
+</p>
+
+When you stop, the file is saved and copied, so `Ctrl+V` sends it in Zalo, Discord or Slack.
+
+| Style | Best for |
+| :--- | :--- |
+| **For chat**: MP4, 30 fps | Small files with sharp on-screen text |
+| **Smooth 60fps**: MP4, 60 fps | Demos and fast motion |
+| **Animated GIF**: 12 fps, no sound | Short loops inside a chat |
+
+MP4 records what your speakers play; the microphone is not recorded. The mouse pointer can be shown or hidden.
+
+<p align="center">
+  <img src="docs/images/en/settings-video.png" alt="Record video settings with the three styles" width="760" />
 </p>
 
 ### Backdrops

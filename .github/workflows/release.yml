@@ -72,6 +72,9 @@ jobs:
             - **Follows Windows** — new installs start in Vietnamese on Vietnamese Windows, and in English everywhere else.
             - **Tray menu and notifications** use the language you choose.
 
+            ### Fixes
+            - The recording bar no longer cuts off the video size.
+
             ### Lighter
             - **About a third smaller app, installer 6 times smaller** — the app is now about 640 KB and the installer about 450 KB (was 2.7 MB).
             - **Runs on a fresh Windows** — the app no longer needs the Visual C++ runtime to be installed.
@@ -87,6 +90,9 @@ jobs:
             - **Giao diện tiếng Anh** — toàn bộ app có tiếng Việt và tiếng Anh. Đổi bất cứ lúc nào ở Cài đặt → Hệ thống → Ngôn ngữ, mọi cửa sổ đổi theo ngay.
             - **Theo ngôn ngữ Windows** — máy cài mới dùng Windows tiếng Việt thì app hiện tiếng Việt, còn lại hiện tiếng Anh.
             - **Menu khay hệ thống và thông báo** cũng theo ngôn ngữ đã chọn.
+
+            ### Sửa lỗi
+            - Thanh điều khiển khi quay video không còn bị cắt mất kích thước.
 
             ### Nhẹ hơn
             - **App nhẹ hơn khoảng một phần ba, bộ cài nhẹ hơn 6 lần** — app còn khoảng 640 KB, bộ cài khoảng 450 KB (trước là 2,7 MB).

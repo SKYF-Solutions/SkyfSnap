@@ -37,6 +37,7 @@ use windows::Win32::Graphics::DirectWrite::{
     DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat, DWRITE_FACTORY_TYPE_SHARED,
     DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT_BOLD,
     DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_MEASURING_MODE_NATURAL, DWRITE_TEXT_ALIGNMENT_CENTER,
+    DWRITE_WORD_WRAPPING_NO_WRAP,
 };
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, EndPaint,
@@ -83,7 +84,7 @@ const CMD_PAUSED: u8 = 1;
 const CMD_STOP: u8 = 2;
 const CMD_CANCEL: u8 = 3;
 
-const HUD_W: i32 = 404;
+const HUD_W: i32 = 500;
 const HUD_H: i32 = 52;
 const HUD_TIMER_ID: usize = 77;
 
@@ -878,19 +879,19 @@ enum HudHit {
 
 fn hud_buttons(cw: f32) -> [(D2D_RECT_F, HudHit); 3] {
     let cancel_r = D2D_RECT_F {
-        left: cw - 60.0,
+        left: cw - 70.0,
         top: 9.0,
         right: cw - 10.0,
         bottom: 43.0,
     };
     let stop_r = D2D_RECT_F {
-        left: cancel_r.left - 106.0,
+        left: cancel_r.left - 114.0,
         top: 9.0,
         right: cancel_r.left - 6.0,
         bottom: 43.0,
     };
     let pause_r = D2D_RECT_F {
-        left: stop_r.left - 70.0,
+        left: stop_r.left - 86.0,
         top: 9.0,
         right: stop_r.left - 6.0,
         bottom: 43.0,
@@ -1068,6 +1069,9 @@ fn create_hud_gfx(hwnd: HWND, w: u32, h: u32, dpi: f32) -> AppResult<HudGfx> {
         )
     }
     .map_err(|e| err(format!("CreateTextFormat HUD: {e}")))?;
+
+    // One line only; the label must fit even at 3840×2160.
+    let _ = unsafe { font_bold.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP) };
 
     let font_btn = unsafe {
         dwrite.CreateTextFormat(
@@ -1260,7 +1264,7 @@ unsafe fn paint_hud(state: &HudState) {
             D2D_RECT_F {
                 left: 34.0,
                 top: 16.0,
-                right: cw - 246.0,
+                right: cw - 274.0,
                 bottom: ch - 6.0,
             },
         );

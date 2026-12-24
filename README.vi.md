@@ -48,7 +48,7 @@
   - **Thanh trượt độ dày nét giống Paint (`1px`–`24px`)** kéo chuột / lăn con lăn / phím `[` `]`.
   - **Showcase Background Beautifier:** 5 nền loang màu (Cực quang, Hoàng hôn, Đại dương, Sương mai, Nửa đêm) &amp; Trong suốt chọn 1-click + đổ bóng mềm + mặc định tự bo tròn 4 góc `14px` cực sạch.
   - Undo/Redo vô hạn + **Auto-Sync Clipboard** sau mỗi nét vẽ.
-- **Quay Video nét căng / siêu nhẹ &amp; Compact GIF:**
+- **Quay màn hình ra MP4 hoặc GIF** (`Ctrl+Shift+R`, [xem cách dùng](#quay-màn-hình)):
   - **Windows Media Foundation H.264 Main Profile (GPU)** + **WASAPI Loopback System Audio (AAC 128 kbps)** + **FastStart MP4** + **Adaptive VFR** (màn đứng yên tự bỏ frame thừa → chữ UI sắc nét mà dung lượng cực nhẹ).
   - **Pure-Rust Compact GIF** + **Auto-copy file MP4/GIF vào Clipboard (`CF_HDROP`)** để `Ctrl+V` dán thẳng vào khung chat.
   - Thanh HUD nổi tự ẩn khỏi video (`WDA_EXCLUDEFROMCAPTURE`).
@@ -72,6 +72,34 @@ Bấm `PrintScreen`, màn hình đứng yên và hiện thanh chọn: chụp ả
 </p>
 <p align="center">
   <img src="docs/images/capture.png" alt="Đang chọn một biểu đồ trên màn hình, có nhãn kích thước và kính lúp" width="760" />
+</p>
+
+### Quay màn hình
+
+Bấm `Ctrl+Shift+R`, hoặc bấm `PrintScreen` rồi chọn **Quay Video**, sau đó kéo chọn vùng muốn quay.
+
+<p align="center">
+  <img src="docs/images/record-select.png" alt="Đang chọn vùng quay, khung màu cam đỏ" width="760" />
+</p>
+
+Một thanh nhỏ hiện thời gian và các nút tạm dừng, dừng, hủy. Thanh này không lọt vào video. Phím tắt: `Space` tạm dừng, `Enter` hoặc `F9` dừng, `Esc` hủy.
+
+<p align="center">
+  <img src="docs/images/record-bar.png" alt="Thanh điều khiển quay với thời gian, định dạng, kích thước và các nút Tạm dừng, Dừng, Hủy" width="500" />
+</p>
+
+Dừng xong, file được lưu và sao chép sẵn, bấm `Ctrl+V` là gửi được qua Zalo, Discord, Slack.
+
+| Kiểu quay | Hợp với |
+| :--- | :--- |
+| **Gửi chat**: MP4, 30 fps | File nhẹ mà chữ trên màn hình vẫn nét |
+| **Mượt 60fps**: MP4, 60 fps | Demo và chuyển động nhanh |
+| **Ảnh động GIF**: 12 fps, không tiếng | Đoạn ngắn tự lặp trong khung chat |
+
+MP4 thu tiếng đang phát ra loa, không thu micro. Có thể hiện hoặc ẩn con trỏ chuột.
+
+<p align="center">
+  <img src="docs/images/settings-video.png" alt="Trang cài đặt Quay video với ba kiểu quay" width="760" />
 </p>
 
 ### Khung nền
