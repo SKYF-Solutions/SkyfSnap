@@ -1,12 +1,12 @@
 //! Pure-Rust SDF Showcase Background Beautifier (`ImageBeautifierPort`).
 //!
-//! Supports soft pastel/vibrant gradient backdrops with anti-aliased rounded outer corners
+//! Supports mesh-gradient backdrops with anti-aliased rounded outer corners
 //! (transparent PNG corners) AND a pure `Transparent` mode (rounded screenshot + soft 3D drop shadow
 //! on a fully transparent canvas). Zero external dependencies, identical output on Windows & macOS.
 
 use skyfsnap_application::error::AppResult;
 use skyfsnap_application::ports::capture::ImageBeautifierPort;
-use skyfsnap_domain::beautifier::BeautifierConfig;
+use skyfsnap_domain::beautifier::{BeautifierConfig, SHADOW_RGB};
 use skyfsnap_domain::image::PixelBuffer;
 
 #[derive(Default)]
@@ -40,8 +40,7 @@ impl ImageBeautifierPort for PureRustImageBeautifier {
         let out_stride = out_w * 4;
         let mut out = vec![0u8; (out_stride as usize) * (out_h as usize)];
 
-        let is_transparent_bg = config.preset.is_transparent();
-        let (c0, c1) = config.preset.gradient_stops();
+        let mesh = config.preset.mesh();
         let inner_radius = config.resolved_radius(src_w, src_h);
         let outer_radius = config.resolved_outer_radius(out_w, out_h);
 
@@ -54,14 +53,10 @@ impl ImageBeautifierPort for PureRustImageBeautifier {
         let out_hx = out_w as f32 * 0.5;
         let out_hy = out_h as f32 * 0.5;
 
-        let shadow_ref = pad_xf.min(pad_yf);
-        let shadow_cy = cy + (shadow_ref * 0.22).clamp(8.0, 24.0);
-        let shadow_sigma = (shadow_ref * 0.45).clamp(14.0, 44.0);
-        let inv_2sigma2 = 1.0 / (2.0 * shadow_sigma * shadow_sigma);
+        let shadows = config.shadow_layers(pad_y);
 
         let src_bytes = image.bgra_bytes();
         let src_stride = image.stride() as usize;
-        let denom_grad = ((out_w + out_h).saturating_sub(2)).max(1) as f32;
 
         for y in 0..out_h {
             let yf = y as f32 + 0.5;
@@ -71,50 +66,42 @@ impl ImageBeautifierPort for PureRustImageBeautifier {
                 let xf = x as f32 + 0.5;
                 let idx = row_offset + (x as usize) * 4;
 
-                // Soft SDF drop shadow alpha behind the inner screenshot card
-                let shadow_alpha = if config.shadow {
-                    let s_sdf =
-                        rounded_box_sdf(xf - cx, yf - shadow_cy, hx - 2.0, hy - 2.0, inner_radius);
-                    if s_sdf < shadow_sigma * 2.5 {
-                        let falloff = if s_sdf <= 0.0 {
-                            1.0
-                        } else {
-                            (-s_sdf * s_sdf * inv_2sigma2).exp()
-                        };
-                        0.32 * falloff
-                    } else {
-                        0.0
-                    }
+                let card_sdf = rounded_box_sdf(xf - cx, yf - cy, hx, hy, inner_radius);
+                // Shadows are hidden under the card itself.
+                let lit = if card_sdf < -0.5 {
+                    1.0
                 } else {
-                    0.0
+                    shadows.iter().fold(1.0, |lit, s| {
+                        let d =
+                            rounded_box_sdf(xf - cx, yf - cy - s.offset_y, hx, hy, inner_radius);
+                        lit * (1.0 - s.alpha_at(d))
+                    })
                 };
 
-                // Backdrop color + alpha (either transparent with shadow, or rounded-outer pastel gradient)
-                let (bg_r, bg_g, bg_b, bg_a) = if is_transparent_bg {
-                    // Pure black shadow on transparent background (straight alpha BGRA)
-                    (0.0_f32, 0.0_f32, 0.0_f32, shadow_alpha)
-                } else {
+                // Backdrop color + alpha (shadow on a clear canvas, or shaded mesh gradient)
+                let (bg_r, bg_g, bg_b, bg_a) = if let Some(mesh) = mesh {
                     let outer_sdf = rounded_box_sdf(xf - cx, yf - cy, out_hx, out_hy, outer_radius);
                     let outer_cov = (0.5 - outer_sdf).clamp(0.0, 1.0);
                     if outer_cov <= 0.0 {
-                        out[idx] = 0;
-                        out[idx + 1] = 0;
-                        out[idx + 2] = 0;
-                        out[idx + 3] = 0;
-                        continue;
+                        continue; // `out` is already clear.
                     }
-                    let t = ((x + y) as f32) / denom_grad;
-                    let keep = 1.0 - shadow_alpha;
+                    let [r, g, b] = mesh.sample(xf / out_w as f32, yf / out_h as f32);
+                    // Ordered dither hides banding in slow gradients.
+                    let d = DITHER[(y % 4) as usize][(x % 4) as usize];
+                    let shade = |c: f32, tint: f32| c * lit + tint * (1.0 - lit) + d;
                     (
-                        lerp_u8(c0.r, c1.r, t) * keep,
-                        lerp_u8(c0.g, c1.g, t) * keep,
-                        lerp_u8(c0.b, c1.b, t) * keep,
+                        shade(r, SHADOW_RGB[0]),
+                        shade(g, SHADOW_RGB[1]),
+                        shade(b, SHADOW_RGB[2]),
                         outer_cov,
                     )
+                } else {
+                    // Only the shadow, as straight alpha
+                    let [r, g, b] = SHADOW_RGB;
+                    (r, g, b, 1.0 - lit)
                 };
 
                 // Anti-aliased inner screenshot card composite over backdrop
-                let card_sdf = rounded_box_sdf(xf - cx, yf - cy, hx, hy, inner_radius);
                 if card_sdf < 0.75 {
                     let sx = (x as i32 - pad_x as i32).clamp(0, src_w as i32 - 1) as usize;
                     let sy = (y as i32 - pad_y as i32).clamp(0, src_h as i32 - 1) as usize;
@@ -155,10 +142,18 @@ impl ImageBeautifierPort for PureRustImageBeautifier {
     }
 }
 
-#[inline]
-fn lerp_u8(a: u8, b: u8, t: f32) -> f32 {
-    f32::from(a) + (f32::from(b) - f32::from(a)) * t
-}
+/// 4x4 Bayer matrix as offsets of less than half a colour step.
+const DITHER: [[f32; 4]; 4] = {
+    const fn d(v: u8) -> f32 {
+        (v as f32 + 0.5) / 16.0 - 0.5
+    }
+    [
+        [d(0), d(8), d(2), d(10)],
+        [d(12), d(4), d(14), d(6)],
+        [d(3), d(11), d(1), d(9)],
+        [d(15), d(7), d(13), d(5)],
+    ]
+};
 
 /// Apply smooth anti-aliased rounded corners directly to the screenshot with zero extra padding.
 /// Outer corner pixels get `alpha = 0` (transparent in PNG) and clean white RGB fallback for legacy DIB apps.
@@ -228,11 +223,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pastel_rose_has_rounded_transparent_outer_corners_and_preserves_center() {
+    fn mesh_backdrop_has_rounded_transparent_outer_corners_and_preserves_center() {
         let src = PixelBuffer::new_solid(80, 60, ColorRgba::rgb(20, 30, 50)).expect("solid");
         let cfg = BeautifierConfig {
             enabled: true,
-            preset: BackgroundPreset::PastelRose,
+            preset: BackgroundPreset::Mist,
             padding: 32,
             corner_radius: 12,
             outer_radius: 20,
@@ -250,10 +245,14 @@ mod tests {
         let outer_corner = out.pixel_at(0, 0).expect("corner");
         assert_eq!(outer_corner.a, 0);
 
-        // Inside the pastel rose top edge (middle x, y = 4) must be opaque soft pastel pink
-        let pastel_edge = out.pixel_at(out.width() / 2, 4).expect("edge");
-        assert_eq!(pastel_edge.a, 255);
-        assert!(pastel_edge.r > 230 && pastel_edge.g > 180 && pastel_edge.b > 200);
+        // Top edge (middle x, y = 4) is the opaque mesh colour, clear of the shadow
+        let edge = out.pixel_at(out.width() / 2, 4).expect("edge");
+        let mesh = cfg.preset.mesh().expect("mesh");
+        let want = mesh.sample(0.5, 4.5 / out.height() as f32);
+        assert_eq!(edge.a, 255);
+        for (got, want) in [edge.r, edge.g, edge.b].into_iter().zip(want) {
+            assert!((f32::from(got) - want).abs() < 3.0, "{edge:?} vs {want}");
+        }
 
         // Center pixel must match original screenshot exactly
         let center = out

@@ -38,7 +38,7 @@
 - **Preview &amp; Edit (Light / Dark Mode):**
   - 8 công cụ vẽ vector: `Pen`, `Highlight`, `Arrow`, `Box`, **`Text` phụ đề tiếng Việt có dấu**, **`1-2-3` tự tăng**, `Blur` Mosaic, `Spotlight`.
   - **Thanh trượt độ dày nét giống Paint (`1px`–`24px`)** kéo chuột / lăn con lăn / phím `[` `]`.
-  - **Showcase Background Beautifier:** 6 nền Pastel &amp; Trong suốt chọn 1-click + đổ bóng mềm + mặc định tự bo tròn 4 góc `14px` cực sạch.
+  - **Showcase Background Beautifier:** 5 nền loang màu (Cực quang, Hoàng hôn, Đại dương, Sương mai, Nửa đêm) &amp; Trong suốt chọn 1-click + đổ bóng mềm + mặc định tự bo tròn 4 góc `14px` cực sạch.
   - Undo/Redo vô hạn + **Auto-Sync Clipboard** sau mỗi nét vẽ.
 - **Quay Video nét căng / siêu nhẹ &amp; Compact GIF:**
   - **Windows Media Foundation H.264 Main Profile (GPU)** + **WASAPI Loopback System Audio (AAC 128 kbps)** + **FastStart MP4** + **Adaptive VFR** (màn đứng yên tự bỏ frame thừa → chữ UI sắc nét mà dung lượng cực nhẹ).

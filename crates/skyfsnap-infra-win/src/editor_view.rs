@@ -5,7 +5,7 @@
 //! so the screenshot sits on its own sheet in the middle. The violet-to-pink accent matches the
 //! capture overlay the user has just come from.
 
-use skyfsnap_domain::annotation::{ToolKind, PALETTE_COLORS};
+use skyfsnap_domain::annotation::{AnnotationShape, ToolKind, PALETTE_COLORS};
 use skyfsnap_domain::beautifier::BackgroundPreset;
 use skyfsnap_domain::color::ColorRgba;
 use skyfsnap_domain::settings::AppTheme;
@@ -27,6 +27,7 @@ use super::{
     active_color, compute_viewport, paint_image, slider_thumb_x, EditorState, ToolbarHit,
     TOOLBAR_TOOLS,
 };
+use crate::backdrop_d2d::backdrop_brush;
 use crate::settings_view::{chrome_rgb, color, inset, make_font, pick_font, rect, solid};
 
 pub(super) const TOP_H: f32 = 52.0;
@@ -137,6 +138,7 @@ fn tool_index(tool: ToolKind) -> f32 {
 
 pub(super) fn tool_name(tool: ToolKind) -> (&'static str, &'static str) {
     match tool {
+        ToolKind::Select => ("Chọn", "V"),
         ToolKind::Freehand => ("Bút vẽ", "P"),
         ToolKind::Highlighter => ("Tô sáng", "H"),
         ToolKind::Arrow => ("Mũi tên", "A"),
@@ -242,6 +244,8 @@ struct Palette {
     muted: ID2D1SolidColorBrush,
     faint: ID2D1SolidColorBrush,
     accent: ID2D1SolidColorBrush,
+    /// Accent on top of screenshots, independent of the theme.
+    violet: ID2D1SolidColorBrush,
     white: ID2D1SolidColorBrush,
     hover: ID2D1SolidColorBrush,
     track: ID2D1SolidColorBrush,
@@ -269,6 +273,7 @@ pub(super) fn paint_editor(state: &EditorState) -> Drawn<()> {
         muted: c(0x54657D, 0x9FB0C9)?,
         faint: c(0xA3B1C4, 0x4C5D79)?,
         accent: c(0x7C3AED, 0xC4A7FF)?,
+        violet: solid(rt, 0x7C3AED, 1.0)?,
         white: solid(rt, 0xFFFFFF, 1.0)?,
         hover: solid(rt, if dark { 0xFFFFFF } else { 0x10233F }, 0.07)?,
         track: c(0xBAC8DA, 0x43546F)?,
@@ -392,6 +397,7 @@ impl Cx<'_> {
         self.image_shadow()?;
         // SAFETY: Called between BeginDraw and EndDraw.
         unsafe { paint_image(self.state, &p.line) };
+        self.selection();
         self.stroke(sheet, 14.0, &p.line, 1.0);
 
         // One highlight slides between tools instead of jumping.
@@ -428,6 +434,43 @@ impl Cx<'_> {
             );
         }
         Ok(())
+    }
+
+    /// Frame and resize handles of the selected annotation. Never part of the exported image.
+    fn selection(&self) {
+        let Some((shape, b)) = self.state.selected_shape() else {
+            return;
+        };
+        let p = &self.p;
+        let vp = compute_viewport(self.state);
+        let at = |x: i32, y: i32| {
+            (
+                vp.dst.left + x as f32 * vp.scale,
+                vp.dst.top + y as f32 * vp.scale,
+            )
+        };
+        // Accent on a white halo stays visible on any screenshot. Boxes are their own frame.
+        if !matches!(
+            shape,
+            AnnotationShape::Arrow { .. } | AnnotationShape::Rectangle { .. }
+        ) {
+            let pad = match shape {
+                AnnotationShape::Freehand { thickness, .. }
+                | AnnotationShape::Highlighter { thickness, .. } => {
+                    thickness * 0.5 * vp.scale + 4.0
+                }
+                _ => 0.0,
+            };
+            let ((l, t), (r, bottom)) = (at(b.x, b.y), at(b.right(), b.bottom()));
+            let frame = rect(l - pad, t - pad, r + pad, bottom + pad);
+            self.stroke(frame, 2.0, &p.white, 3.5);
+            self.stroke(frame, 2.0, &p.violet, 1.5);
+        }
+        for h in shape.handles(b) {
+            let (x, y) = at(h.x, h.y);
+            self.dot(x, y, 6.5, &p.violet);
+            self.dot(x, y, 4.5, &p.white);
+        }
     }
 
     fn control(&self, r: D2D_RECT_F, hit: ToolbarHit) -> Drawn<()> {
@@ -555,6 +598,21 @@ impl Cx<'_> {
             )
         };
         match tool {
+            ToolKind::Select => {
+                const TIP: [(f32, f32); 8] = [
+                    (-4.5, -7.0),
+                    (-4.5, 5.5),
+                    (-1.3, 2.6),
+                    (1.2, 7.2),
+                    (3.2, 6.1),
+                    (0.9, 1.7),
+                    (5.0, 1.2),
+                    (-4.5, -7.0),
+                ];
+                for w in TIP.windows(2) {
+                    self.line(x + w[0].0, y + w[0].1, x + w[1].0, y + w[1].1, b, W);
+                }
+            }
             ToolKind::Freehand => glyph("\u{E70F}"),
             ToolKind::Highlighter => glyph("\u{E7E6}"),
             ToolKind::Text => {
@@ -684,9 +742,8 @@ impl Cx<'_> {
             self.fill(rect(tile.left + 2.0, tile.top + 2.0, x, y), 1.5, &grey);
             self.fill(rect(x, y, tile.right - 2.0, tile.bottom - 2.0), 1.5, &grey);
         } else {
-            let (a, z) = preset.gradient_stops();
-            let grad = self.gradient(tile, color(rgb(a), 1.0), color(rgb(z), 1.0))?;
-            self.fill(tile, 5.0, &grad);
+            let fill = backdrop_brush(self.rt, preset, &tile, 3.0, 1.0)?;
+            self.fill(tile, 5.0, &fill);
         }
         if on {
             self.stroke(inset(tile, -3.0), 7.5, &p.accent, 2.0);

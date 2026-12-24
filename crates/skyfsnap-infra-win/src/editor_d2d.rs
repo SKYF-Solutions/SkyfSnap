@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::backdrop_d2d::{backdrop_brush, paint_shadow};
 use skyfsnap_application::error::{AppResult, ApplicationError};
 use skyfsnap_application::ports::capture::{
     CopyRenderedCallback, EditorHooks, PreviewEditorPort, SaveRenderedCallback,
@@ -26,17 +27,16 @@ use skyfsnap_domain::settings::AppTheme;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_GRADIENT_STOP, D2D1_PIXEL_FORMAT,
-    D2D_POINT_2F, D2D_RECT_F, D2D_SIZE_U,
+    D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_OPEN,
+    D2D1_PIXEL_FORMAT, D2D_POINT_2F, D2D_RECT_F, D2D_SIZE_U,
 };
 use windows::Win32::Graphics::Direct2D::{
-    D2D1CreateFactory, ID2D1Bitmap, ID2D1Factory, ID2D1HwndRenderTarget, ID2D1RenderTarget,
-    ID2D1SolidColorBrush, ID2D1StrokeStyle, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
-    D2D1_BITMAP_PROPERTIES, D2D1_CAP_STYLE_ROUND, D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_ELLIPSE,
-    D2D1_EXTEND_MODE_CLAMP, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_GAMMA_2_2,
-    D2D1_HWND_RENDER_TARGET_PROPERTIES, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES,
-    D2D1_LINE_JOIN_ROUND, D2D1_PRESENT_OPTIONS_NONE, D2D1_RENDER_TARGET_PROPERTIES,
-    D2D1_ROUNDED_RECT, D2D1_STROKE_STYLE_PROPERTIES,
+    D2D1CreateFactory, ID2D1Bitmap, ID2D1Factory, ID2D1HwndRenderTarget, ID2D1PathGeometry,
+    ID2D1RenderTarget, ID2D1SolidColorBrush, ID2D1StrokeStyle,
+    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, D2D1_BITMAP_PROPERTIES, D2D1_CAP_STYLE_ROUND,
+    D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_ELLIPSE, D2D1_FACTORY_TYPE_SINGLE_THREADED,
+    D2D1_HWND_RENDER_TARGET_PROPERTIES, D2D1_LINE_JOIN_ROUND, D2D1_PRESENT_OPTIONS_NONE,
+    D2D1_RENDER_TARGET_PROPERTIES, D2D1_ROUNDED_RECT, D2D1_STROKE_STYLE_PROPERTIES,
 };
 use windows::Win32::Graphics::DirectWrite::{
     DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat, IDWriteTextLayout,
@@ -56,18 +56,18 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT,
-    VK_CONTROL, VK_ESCAPE, VK_RETURN,
+    GetKeyState, ReleaseCapture, SetCapture, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_BACK,
+    VK_CONTROL, VK_DELETE, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, GetMessageW,
     KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassW, SetForegroundWindow,
-    SetTimer, ShowWindow, SystemParametersInfoW, TranslateMessage, UnregisterClassW, CS_HREDRAW,
-    CS_VREDRAW, IDC_ARROW, IDC_CROSS, MINMAXINFO, MSG, SPI_GETWORKAREA, SW_SHOW,
+    SetTimer, ShowWindow, SystemParametersInfoW, TranslateMessage, UnregisterClassW, CS_DBLCLKS,
+    CS_HREDRAW, CS_VREDRAW, IDC_ARROW, MINMAXINFO, MSG, SPI_GETWORKAREA, SW_SHOW,
     SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_ERASEBKGND,
-    WM_GETMINMAXINFO, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_PAINT, WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE, WM_TIMER, WNDCLASSW, WS_CAPTION, WS_MAXIMIZEBOX,
-    WS_MINIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_SYSMENU, WS_THICKFRAME,
+    WM_GETMINMAXINFO, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_PAINT, WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE, WM_TIMER, WNDCLASSW, WS_CAPTION,
+    WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_SYSMENU, WS_THICKFRAME,
 };
 
 use crate::encode_wide;
@@ -75,9 +75,12 @@ use crate::load_app_icon;
 use crate::memory::Win32MemoryTrimmer;
 use crate::settings_d2d::{animations_disabled, apply_chrome};
 
+#[path = "editor_objects.rs"]
+mod objects;
 #[path = "editor_view.rs"]
 mod view;
 
+use objects::Selection;
 use view::{
     layout, paint_editor, sheet, tool_name, Anim, UiFonts, BOTTOM_H, CANVAS_PAD, MIN_CLIENT,
     RAIL_W, TOP_H,
@@ -87,6 +90,7 @@ use view::{
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const TIMER_FRAME: usize = 1;
 const TIMER_STATUS: usize = 2;
+const TIMER_RESTYLE: usize = 3;
 const FRAME_MS: u32 = 15;
 /// How long a message stays over the canvas before it gets out of the way.
 const STATUS_VISIBLE: Duration = Duration::from_millis(4500);
@@ -138,7 +142,8 @@ impl PreviewEditorPort for Win32PreviewEditor {
     }
 }
 
-const TOOLBAR_TOOLS: [ToolKind; 8] = [
+const TOOLBAR_TOOLS: [ToolKind; 9] = [
+    ToolKind::Select,
     ToolKind::Freehand,
     ToolKind::Highlighter,
     ToolKind::Arrow,
@@ -205,6 +210,8 @@ struct ActiveTextInput {
     color: ColorRgba,
     /// Image pixels.
     font_size: f32,
+    /// Existing annotation being rewritten, if any.
+    editing: Option<usize>,
 }
 
 struct ImageViewport {
@@ -231,6 +238,7 @@ struct EditorState {
     beautifier: BeautifierConfig,
     theme: AppTheme,
     canvas: AnnotationCanvas,
+    selection: Selection,
     active_tool: ToolKind,
     active_color_idx: usize,
     stroke_width: f32,
@@ -291,7 +299,7 @@ fn run_editor_window(
     let cursor = unsafe { LoadCursorW(None, IDC_ARROW) }.unwrap_or_default();
 
     let wc = WNDCLASSW {
-        style: CS_HREDRAW | CS_VREDRAW,
+        style: CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS,
         lpfnWndProc: Some(editor_wnd_proc),
         hInstance: hinstance,
         hIcon: load_app_icon(hinstance, 0),
@@ -402,6 +410,7 @@ fn run_editor_window(
         beautifier,
         theme,
         canvas: AnnotationCanvas::new(),
+        selection: Selection::default(),
         active_tool: ToolKind::Highlighter, // Start with Highlighter ready (user's favorite!)
         active_color_idx: 1,                // Yellow highlight by default
         stroke_width: 4.0,                  // Paint-style slider (1px..24px)
@@ -877,19 +886,39 @@ fn auto_sync_clipboard(state: &mut EditorState) {
     }
 }
 
-fn commit_active_text_if_any(state: &mut EditorState) {
-    if let Some(active) = state.active_text.take() {
-        if !active.text.trim().is_empty() {
-            state.canvas.push(AnnotationShape::Text {
-                position: active.position,
-                text: active.text,
-                color: active.color,
-                font_size: active.font_size,
-                with_backdrop: true,
-            });
+/// Finish typing. Returns whether a text box was open.
+fn commit_active_text_if_any(state: &mut EditorState) -> bool {
+    let Some(active) = state.active_text.take() else {
+        return false;
+    };
+    let shape = AnnotationShape::Text {
+        position: active.position,
+        text: active.text,
+        color: active.color,
+        font_size: active.font_size,
+        with_backdrop: true,
+    };
+    let empty = matches!(&shape, AnnotationShape::Text { text, .. } if text.trim().is_empty());
+    match active.editing {
+        Some(index) if empty => {
+            state.select(index);
+            state.delete_selected();
+        }
+        Some(index) => {
+            if state.canvas.shapes().get(index) != Some(&shape) {
+                state.canvas.replace(index, shape);
+                auto_sync_clipboard(state);
+            }
+            state.select(index);
+        }
+        None if empty => {}
+        None => {
+            state.canvas.push(shape);
             auto_sync_clipboard(state);
+            state.select_newest();
         }
     }
+    true
 }
 
 unsafe extern "system" fn editor_wnd_proc(
@@ -972,7 +1001,11 @@ fn handle_message(
     match msg {
         WM_ERASEBKGND => true,
         WM_TIMER => {
-            state.on_timer(hwnd, wparam.0);
+            if wparam.0 == TIMER_RESTYLE {
+                state.on_restyle_timer(hwnd);
+            } else {
+                state.on_timer(hwnd, wparam.0);
+            }
             true
         }
         WM_MOUSELEAVE => {
@@ -1007,34 +1040,29 @@ fn handle_message(
             true
         }
         WM_SETCURSOR => {
-            // Show crosshair cursor when hovering over the editable image canvas.
             let mut pt = windows::Win32::Foundation::POINT::default();
             if unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut pt) }.is_ok() {
                 let _ = unsafe { windows::Win32::Graphics::Gdi::ScreenToClient(hwnd, &mut pt) };
-                let vp = compute_viewport(state);
-                let in_img = client_to_image_point(
-                    &vp,
-                    pt.x as f32 / state.dpi_scale,
-                    pt.y as f32 / state.dpi_scale,
-                    state.base_image.width(),
-                    state.base_image.height(),
-                )
-                .is_some();
-                if in_img {
-                    if let Ok(cross) = unsafe { LoadCursorW(None, IDC_CROSS) } {
-                        unsafe { windows::Win32::UI::WindowsAndMessaging::SetCursor(cross) };
+                let (cx, cy) = (pt.x as f32 / state.dpi_scale, pt.y as f32 / state.dpi_scale);
+                if let Some(id) = state.canvas_cursor(cx, cy) {
+                    if let Ok(cursor) = unsafe { LoadCursorW(None, id) } {
+                        unsafe { windows::Win32::UI::WindowsAndMessaging::SetCursor(cursor) };
                         return true;
                     }
                 }
             }
             false
         }
-        WM_LBUTTONDOWN => {
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
+            state.flush_restyle();
             let cx = (lparam.0 & 0xFFFF) as i16 as f32 / state.dpi_scale;
             let cy = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32 / state.dpi_scale;
 
             if let Some(hit) = hit_toolbar(state, cx, cy) {
-                commit_active_text_if_any(state);
+                if commit_active_text_if_any(state) {
+                    // Picking a color right after typing is meant for that text.
+                    state.pick_selected();
+                }
                 if hit == ToolbarHit::SizeSlider {
                     if let Some((sr, _)) = layout(state.client_w, state.client_h)
                         .into_iter()
@@ -1044,11 +1072,23 @@ fn handle_message(
                         state.dragging_slider = true;
                         state.status_message =
                             format!("Độ dày nét: {}px", state.stroke_width as u32);
+                        state.resize_picked(hwnd);
                         unsafe { SetCapture(hwnd) };
                     }
                 } else {
                     handle_toolbar_click(hwnd, state, hit);
                 }
+                let _ = unsafe { InvalidateRect(hwnd, None, false) };
+                return true;
+            }
+
+            let was_typing = commit_active_text_if_any(state);
+            if state.press_object(hwnd, cx, cy, msg == WM_LBUTTONDBLCLK) {
+                let _ = unsafe { InvalidateRect(hwnd, None, false) };
+                return true;
+            }
+            if was_typing {
+                // Clicking away only finishes the text; it does not open another one.
                 let _ = unsafe { InvalidateRect(hwnd, None, false) };
                 return true;
             }
@@ -1061,9 +1101,9 @@ fn handle_message(
                 state.base_image.width(),
                 state.base_image.height(),
             ) {
-                commit_active_text_if_any(state);
                 let color = active_color(state);
                 match state.active_tool {
+                    ToolKind::Select => {}
                     ToolKind::Text => {
                         state.active_text = Some(ActiveTextInput {
                             position: img_pt,
@@ -1071,6 +1111,7 @@ fn handle_message(
                             color,
                             // Readable at the current zoom, so large screenshots get larger text
                             font_size: (20.0 / vp.scale).max(20.0),
+                            editing: None,
                         });
                         state.status_message = "Đang gõ chữ. Enter để xong, Esc để hủy".to_string();
                     }
@@ -1081,6 +1122,7 @@ fn handle_message(
                             effective_badge_radius(state.stroke_width),
                         );
                         auto_sync_clipboard(state);
+                        state.select_newest();
                     }
                     ToolKind::Freehand => {
                         state.dragging = true;
@@ -1148,8 +1190,8 @@ fn handle_message(
                         unsafe { SetCapture(hwnd) };
                     }
                 }
-                let _ = unsafe { InvalidateRect(hwnd, None, false) };
             }
+            let _ = unsafe { InvalidateRect(hwnd, None, false) };
             true
         }
         WM_MOUSEWHEEL => {
@@ -1157,6 +1199,7 @@ fn handle_message(
             let step = if delta > 0 { 1.0 } else { -1.0 };
             state.stroke_width = (state.stroke_width + step).clamp(MIN_STROKE, MAX_STROKE);
             state.status_message = format!("Độ dày nét: {}px", state.stroke_width as u32);
+            state.resize_picked(hwnd);
             let _ = unsafe { InvalidateRect(hwnd, None, false) };
             true
         }
@@ -1169,12 +1212,16 @@ fn handle_message(
                 {
                     state.stroke_width = stroke_from_slider_x(sr, cx);
                     state.status_message = format!("Độ dày nét: {}px", state.stroke_width as u32);
+                    state.resize_picked(hwnd);
                     let _ = unsafe { InvalidateRect(hwnd, None, false) };
                 }
                 return true;
             }
             let cx = (lparam.0 & 0xFFFF) as i16 as f32 / state.dpi_scale;
             let cy = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32 / state.dpi_scale;
+            if state.drag_object(hwnd, cx, cy) {
+                return true;
+            }
             if !state.dragging {
                 let hover = hit_toolbar(state, cx, cy);
                 if hover != state.hover {
@@ -1235,6 +1282,9 @@ fn handle_message(
                 let _ = unsafe { ReleaseCapture() };
                 return true;
             }
+            if state.release_object(hwnd) {
+                return true;
+            }
             if !state.dragging {
                 return false;
             }
@@ -1254,11 +1304,16 @@ fn handle_message(
                 };
                 if keep {
                     let needs_blur_refresh = matches!(draft, AnnotationShape::Blur { .. });
+                    // Handwriting is many strokes; framing each one would get in the way.
+                    let is_ink = matches!(draft, AnnotationShape::Freehand { .. });
                     state.canvas.push(draft);
                     if needs_blur_refresh {
                         refresh_display_bitmap(state);
                     }
                     auto_sync_clipboard(state);
+                    if !is_ink {
+                        state.select_newest();
+                    }
                 }
             }
             let _ = unsafe { InvalidateRect(hwnd, None, false) };
@@ -1306,6 +1361,13 @@ fn handle_message(
             let vk = wparam.0 as u16;
             let ctrl = is_key_down(i32::from(VK_CONTROL.0));
 
+            if state.is_dragging_object() {
+                if vk == VK_ESCAPE.0 {
+                    state.cancel_object_drag(hwnd);
+                }
+                return true;
+            }
+
             if state.active_text.is_some() {
                 if vk == VK_ESCAPE.0 {
                     state.active_text = None;
@@ -1334,7 +1396,34 @@ fn handle_message(
 
             match vk {
                 x if x == VK_ESCAPE.0 => {
-                    let _ = unsafe { DestroyWindow(hwnd) };
+                    if state.is_picked() {
+                        state.deselect();
+                    } else {
+                        state.flush_restyle();
+                        let _ = unsafe { DestroyWindow(hwnd) };
+                    }
+                }
+                x if x == VK_DELETE.0 || x == VK_BACK.0 => {
+                    if !state.delete_selected() {
+                        return false;
+                    }
+                }
+                x if [VK_LEFT.0, VK_RIGHT.0, VK_UP.0, VK_DOWN.0].contains(&x) => {
+                    let step = if is_key_down(i32::from(VK_SHIFT.0)) {
+                        10
+                    } else {
+                        1
+                    };
+                    let (dx, dy) = match x {
+                        x if x == VK_LEFT.0 => (-step, 0),
+                        x if x == VK_RIGHT.0 => (step, 0),
+                        x if x == VK_UP.0 => (0, -step),
+                        _ => (0, step),
+                    };
+                    return state.nudge(hwnd, dx, dy);
+                }
+                x if x == b'V' as u16 => {
+                    handle_toolbar_click(hwnd, state, ToolbarHit::Tool(ToolKind::Select))
                 }
                 x if x == b'P' as u16 => {
                     handle_toolbar_click(hwnd, state, ToolbarHit::Tool(ToolKind::Freehand))
@@ -1369,11 +1458,13 @@ fn handle_message(
                     // '[' key: decrease border/line thickness
                     state.stroke_width = (state.stroke_width - 1.0).max(MIN_STROKE);
                     state.status_message = format!("Độ dày nét: {}px", state.stroke_width as u32);
+                    state.resize_picked(hwnd);
                 }
                 0xDD => {
                     // ']' key: increase border/line thickness
                     state.stroke_width = (state.stroke_width + 1.0).min(MAX_STROKE);
                     state.status_message = format!("Độ dày nét: {}px", state.stroke_width as u32);
+                    state.resize_picked(hwnd);
                 }
                 _ => return false,
             }
@@ -1390,6 +1481,7 @@ fn handle_message(
             true
         }
         WM_CLOSE => {
+            state.flush_restyle();
             let _ = unsafe { DestroyWindow(hwnd) };
             true
         }
@@ -1402,6 +1494,7 @@ fn handle_message(
 }
 
 fn handle_toolbar_click(hwnd: HWND, state: &mut EditorState, hit: ToolbarHit) {
+    state.flush_restyle();
     match hit {
         ToolbarHit::NewCapture => {
             let _ = unsafe { PostMessageW(hwnd, WM_CLOSE, WPARAM(0), LPARAM(0)) };
@@ -1421,11 +1514,13 @@ fn handle_toolbar_click(hwnd: HWND, state: &mut EditorState, hit: ToolbarHit) {
         }
         ToolbarHit::Tool(tool) => {
             state.active_tool = tool;
+            state.deselect();
             // Smart default: switch to yellow when selecting Highlighter if currently white.
             if tool == ToolKind::Highlighter && state.active_color_idx == 5 {
                 state.active_color_idx = 1;
             }
             state.status_message = match tool {
+                ToolKind::Select => "Bấm vào hình để chọn, bấm đúp vào chữ để sửa".to_string(),
                 ToolKind::Text => "Bấm vào ảnh rồi gõ chữ, Enter để xong".to_string(),
                 ToolKind::Highlighter => {
                     "Kéo trên ảnh để tô sáng, đổi màu ở thanh dưới".to_string()
@@ -1439,6 +1534,7 @@ fn handle_toolbar_click(hwnd: HWND, state: &mut EditorState, hit: ToolbarHit) {
         ToolbarHit::Color(idx) => {
             if idx < PALETTE_COLORS.len() {
                 state.active_color_idx = idx;
+                state.recolor_picked();
             }
         }
         ToolbarHit::SizeSlider => {}
@@ -1502,12 +1598,14 @@ fn handle_toolbar_click(hwnd: HWND, state: &mut EditorState, hit: ToolbarHit) {
             }
         }
         ToolbarHit::Undo => {
+            state.deselect();
             if state.canvas.undo() {
                 refresh_display_bitmap(state);
                 auto_sync_clipboard(state);
             }
         }
         ToolbarHit::Redo => {
+            state.deselect();
             if state.canvas.redo() {
                 refresh_display_bitmap(state);
                 auto_sync_clipboard(state);
@@ -1559,109 +1657,20 @@ unsafe fn paint_image(state: &EditorState, divider: &ID2D1SolidColorBrush) {
                 radiusY: outer_rad,
             };
 
-            if state.beautifier.preset.is_transparent() {
-                // Subtle checkerboard inside rounded preview area to signify transparency
-                let check_a = make_brush(rt, 0.99, 0.99, 1.0, 1.0);
-                let check_b = make_brush(rt, 0.90, 0.92, 0.95, 1.0);
-                rt.FillRoundedRectangle(&outer_rr, &check_a);
-                rt.PushAxisAlignedClip(
-                    &vp.backdrop,
-                    windows::Win32::Graphics::Direct2D::D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-                );
-                let cell = 14.0_f32;
-                let mut y = vp.backdrop.top;
-                let mut row = 0u32;
-                while y < vp.backdrop.bottom {
-                    let mut x = vp.backdrop.left;
-                    let mut col = row % 2;
-                    while x < vp.backdrop.right {
-                        if col % 2 == 1 {
-                            rt.FillRectangle(
-                                &D2D_RECT_F {
-                                    left: x,
-                                    top: y,
-                                    right: (x + cell).min(vp.backdrop.right),
-                                    bottom: (y + cell).min(vp.backdrop.bottom),
-                                },
-                                &check_b,
-                            );
-                        }
-                        x += cell;
-                        col += 1;
-                    }
-                    y += cell;
-                    row += 1;
-                }
-                rt.PopAxisAlignedClip();
+            let preset = state.beautifier.preset;
+            if let Ok(fill) = backdrop_brush(rt, preset, &vp.backdrop, 12.0, 1.0) {
+                rt.FillRoundedRectangle(&outer_rr, &fill);
+            }
+            if preset.is_transparent() {
                 rt.DrawRoundedRectangle(&outer_rr, divider, 1.2, None);
-            } else {
-                let (c0, c1) = state.beautifier.preset.gradient_stops();
-                let stops = [
-                    D2D1_GRADIENT_STOP {
-                        position: 0.0,
-                        color: D2D1_COLOR_F {
-                            r: f32::from(c0.r) / 255.0,
-                            g: f32::from(c0.g) / 255.0,
-                            b: f32::from(c0.b) / 255.0,
-                            a: 1.0,
-                        },
-                    },
-                    D2D1_GRADIENT_STOP {
-                        position: 1.0,
-                        color: D2D1_COLOR_F {
-                            r: f32::from(c1.r) / 255.0,
-                            g: f32::from(c1.g) / 255.0,
-                            b: f32::from(c1.b) / 255.0,
-                            a: 1.0,
-                        },
-                    },
-                ];
-                if let Ok(stop_col) =
-                    rt.CreateGradientStopCollection(&stops, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)
-                {
-                    let grad_props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
-                        startPoint: D2D_POINT_2F {
-                            x: vp.backdrop.left,
-                            y: vp.backdrop.top,
-                        },
-                        endPoint: D2D_POINT_2F {
-                            x: vp.backdrop.right,
-                            y: vp.backdrop.bottom,
-                        },
-                    };
-                    if let Ok(grad_brush) =
-                        rt.CreateLinearGradientBrush(&grad_props, None, &stop_col)
-                    {
-                        rt.FillRoundedRectangle(&outer_rr, &grad_brush);
-                    }
-                }
             }
-
-            // Layered soft shadow under the floating screenshot card
-            if state.beautifier.shadow {
-                let rad = state
-                    .beautifier
-                    .resolved_radius(state.base_image.width(), state.base_image.height())
-                    * vp.scale;
-                for layer in 0..12 {
-                    let expand = (layer as f32) * 1.2 * vp.scale.max(0.6);
-                    let dy = (5.0 + layer as f32 * 0.7) * vp.scale.max(0.6);
-                    let shadow_brush = make_brush(rt, 0.0, 0.0, 0.0, 0.040 - layer as f32 * 0.0025);
-                    rt.FillRoundedRectangle(
-                        &D2D1_ROUNDED_RECT {
-                            rect: D2D_RECT_F {
-                                left: vp.dst.left - expand,
-                                top: vp.dst.top + dy - expand * 0.5,
-                                right: vp.dst.right + expand,
-                                bottom: vp.dst.bottom + dy + expand,
-                            },
-                            radiusX: rad + expand * 0.5,
-                            radiusY: rad + expand * 0.5,
-                        },
-                        &shadow_brush,
-                    );
-                }
-            }
+            let rad = state
+                .beautifier
+                .resolved_radius(state.base_image.width(), state.base_image.height())
+                * vp.scale;
+            let layers = state.beautifier.shadow_layers(pad_y);
+            // A failed shadow must not take the screenshot down with it.
+            let _ = paint_shadow(rt, &vp.dst, rad, &layers, vp.scale, 1.0);
         }
 
         // Clip image + annotations with smooth rounded corners even when Showcase BG is off.
@@ -1760,8 +1769,14 @@ unsafe fn draw_all_shapes_d2d(
     draft: Option<&AnnotationShape>,
     active_text: Option<&ActiveTextInput>,
 ) {
-    let all_iter = shapes.iter().chain(draft);
-    for shape in all_iter {
+    // Text being rewritten is shown by the input preview below instead.
+    let hidden = active_text.and_then(|t| t.editing);
+    let visible = shapes
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| Some(*i) != hidden)
+        .map(|(_, shape)| shape);
+    for shape in visible.chain(draft) {
         // SAFETY: Caller guarantees `rt` is inside an active `BeginDraw`/`EndDraw` block.
         unsafe {
             draw_single_shape_d2d(
@@ -1894,8 +1909,10 @@ unsafe fn draw_single_shape_d2d(
                         &brush,
                     );
                 } else {
-                    for pair in points.windows(2) {
-                        rt.DrawLine(map_pt(pair[0]), map_pt(pair[1]), &brush, w, round_stroke);
+                    // One path, so the translucent ink does not darken where segments meet.
+                    let mapped: Vec<_> = points.iter().map(|p| map_pt(*p)).collect();
+                    if let Ok(path) = stroke_path(rt, &mapped) {
+                        rt.DrawGeometry(&path, &brush, w, round_stroke);
                     }
                 }
             }
@@ -2035,6 +2052,24 @@ unsafe fn draw_single_shape_d2d(
                 rt.DrawTextLayout(origin, &layout, &fg, D2D1_DRAW_TEXT_OPTIONS_NONE);
             }
         }
+    }
+}
+
+fn stroke_path(
+    rt: &ID2D1RenderTarget,
+    points: &[D2D_POINT_2F],
+) -> windows::core::Result<ID2D1PathGeometry> {
+    // SAFETY: Standard open-figure path construction on the target's own factory.
+    unsafe {
+        let path = rt.GetFactory()?.CreatePathGeometry()?;
+        let sink = path.Open()?;
+        if let Some((first, rest)) = points.split_first() {
+            sink.BeginFigure(*first, D2D1_FIGURE_BEGIN_HOLLOW);
+            sink.AddLines(rest);
+            sink.EndFigure(D2D1_FIGURE_END_OPEN);
+        }
+        sink.Close()?;
+        Ok(path)
     }
 }
 

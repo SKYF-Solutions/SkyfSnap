@@ -49,10 +49,10 @@ Uses in-memory fakes (`FakeScreenCapture`, `FakeOverlayUi`, `FakeClipboard`, `Fa
 - `IniConfigRepository`: full settings round-trip and resilient fallback on malformed lines.
 - `FsStorageAdapter`: collision-safe unique naming (`_1`, `_2`).
 - `PureRustCanvasRasterizer`: **Golden Pixel Tests** verifying arrows, mosaic blur, and spotlight darkening on deterministic pixel buffers.
-- `PureRustImageBeautifier`: rounded transparent corners when BG is off, transparent shadow preset, and Pastel gradient backdrop preservation.
+- `PureRustImageBeautifier`: rounded transparent corners when BG is off, transparent shadow preset, and mesh gradient backdrop preservation.
 - `PureRustImageEncoder` & `PureRustGifEncoder`: valid PNG, WebP, JPEG, and multi-frame GIF89a headers.
 - `PureRustQrDecoder`, `JsonlHistoryStore`, `ShellPostActionHook`, and `PureRustScrollStitcher` (verifying sticky top header & bottom footer stripping without duplication).
-- `hardening_4k_tests`: full **3840×2160 4K UHD** capture through Rasterizer + Rounded Corners + Pastel Beautifier + WebP encoding.
+- `hardening_4k_tests`: full **3840×2160 4K UHD** capture through Rasterizer + Rounded Corners + Mesh Backdrop Beautifier + WebP encoding.
 
 ### Layer 4 — Real OS Infrastructure Contract Tests (`skyfsnap-infra-win` / `skyfsnap-infra-mac`)
 - `win32_ipc_contract`: real Win32 Named Mutex + `PostMessageW` forwarding verified `< 20 ms`.

@@ -32,7 +32,7 @@ Meanwhile, a clear gap exists across modern screenshot tools:
 | **Overlay Latency** | 50–150 ms | 250–600 ms | ~30 ms | < 20 ms | < 25 ms | **Instant (< 16 ms / 1 frame)** |
 | **Annotation & Step 1-2-3** | Rich but cluttered | Basic separate window | Basic Preview | Good vector | Excellent | **2-Row Direct2D Editor + Paint Slider + Step 1-2-3** |
 | **Pin to Screen** | Basic | None | None | Best in class | Good | **Zoom / Opacity / Ghost Click-Through (`G`)** |
-| **1-Click Beautifier** | Manual effects | None | None | None | Best in class | **6 Pastel/Transparent Presets + Default 14px Rounding** |
+| **1-Click Beautifier** | Manual effects | None | None | None | Best in class | **6 Mesh-gradient/Transparent Presets + Default 14px Rounding** |
 | **Offline OCR + Smart Redact** | WinOCR / heavy PaddleOCR | WinOCR | Live Text / Vision | None | Vision | **0 MB Native OCR (VN/EN) + 1-Click `Che PII`** |
 | **Hardware Video & GIF** | Requires ~90 MB FFmpeg | Basic MP4 | Basic MOV | None | Excellent | **Native H.264 + WASAPI AAC + Adaptive VFR + Compact GIF** |
 | **Scrolling Capture** | Strong (auto-ignore edge) | None | None | None | Very good | **Smart Scrolling + Auto-ignore sticky header/footer** |
@@ -65,7 +65,7 @@ Meanwhile, a clear gap exists across modern screenshot tools:
 ### Tier 2 — High-Value Differentiators (Where SkyfSnap Outperforms ShareX)
 - **Unified `PrintScreen` Mode Pill Bar** — 1 hotkey controls the entire application.
 - **Snipaste-Grade Pin to Screen** — Always-on-top, scroll zoom, `Ctrl+scroll` opacity, **Ghost Click-Through Mode (`G`)** with `Alt`-hold peek.
-- **1-Click Showcase Background Beautifier** — 6 Pastel & Transparent presets, soft drop shadow, default `14px` rounded corners.
+- **1-Click Showcase Background Beautifier** — 6 mesh-gradient & transparent presets, soft drop shadow, default `14px` rounded corners.
 - **1-Click Smart Redact (`Che PII`)** — Zero-regex O(n) domain scanner over native OCR word boxes automatically blurring Emails, Phones, IPv4, JWTs, API keys (`sk-`, `ghp_`, `AKIA`, `Bearer ...`), and card numbers (fully undoable!).
 - **Native Shell Drag & Drop Toast** — Drag captured thumbnails straight into Zalo, Discord, Slack, Telegram, or Chrome (`SHDoDragDrop`).
 - **Native Offline Vietnamese/English OCR + Pure-Rust QR Scanner (`rqrr`)** — 0 MB model weights.

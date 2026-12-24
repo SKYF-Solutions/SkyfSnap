@@ -24,12 +24,12 @@
 - [x] **M0 — Nền móng & Chạy nền siêu nhẹ:** Clean Architecture 4 tầng (`#![forbid(unsafe_code)]`), Tray + `WH_KEYBOARD_LL` chặn `PrintScreen` khỏi Win11 Snipping Tool, alias `ss`, Single-instance IPC, `Win32MemoryTrimmer`.
 - [x] **M1 — Chụp tức thì & Smart Region:** Multi-monitor HiDPI PerMonitorV2 (`5760×1440`+), Smart Window Detect, Kính lúp 11×11, Color Picker (`C`), `CaptureLastRegion`, **Unified `PrintScreen` Mode Pill Bar** (chỉ cần nhớ 1 phím `PrintScreen` cho toàn bộ app).
 - [x] **M2 — Preview & Vector Editor (Light Mode, 2-Row Toolbar):** `Pen`, `Highlight`, `Arrow`, `Box`, `Text` tiếng Việt, `1-2-3`, `Blur`, `Spotlight`, **Paint-style Size Slider (`1px`–`24px`)** kéo/cuộn chuột, 6 ô màu nền BG trực tiếp 1-click, Undo/Redo, Auto-Sync Clipboard, mặc định bo tròn 4 góc `14px`.
-- [x] **M3 — Vũ khí tiện ích:** Showcase Background Beautifier (6 preset Pastel/Trong suốt + đổ bóng + responsive 4K), **Pin to Screen + Ghost Click-Through Mode (`G` / giữ `Alt`)**, **Offline OCR tiếng Việt (`Windows.Media.Ocr`) + 1-Click Smart Redact (`Che PII`)**, **Pure-Rust QR Scanner (`rqrr`)**, **Quick History (`history.jsonl`)**, **Shell Drag & Drop Toast (`SHDoDragDrop`)**.
+- [x] **M3 — Vũ khí tiện ích:** Showcase Background Beautifier (6 preset loang màu/Trong suốt + đổ bóng + responsive 4K), **Pin to Screen + Ghost Click-Through Mode (`G` / giữ `Alt`)**, **Offline OCR tiếng Việt (`Windows.Media.Ocr`) + 1-Click Smart Redact (`Che PII`)**, **Pure-Rust QR Scanner (`rqrr`)**, **Quick History (`history.jsonl`)**, **Shell Drag & Drop Toast (`SHDoDragDrop`)**.
 - [x] **M4 — Quay Video Hardware Siêu Nhẹ & Compact GIF:** Windows Media Foundation H.264 Main Profile + **WASAPI Loopback System Audio + AAC 128kbps muxing** + FastStart MP4 + Adaptive VFR + Pure-Rust Compact GIF + Auto-copy MP4/GIF vào Clipboard (`CF_HDROP`) + Floating HUD ẩn khỏi video (`WDA_EXCLUDEFROMCAPTURE`).
 - [x] **M5 — Scrolling Capture & Power Tools:** Scrolling Capture tự cuộn + tự bỏ header/footer dính (`PureRustScrollStitcher`), External CLI Action Hook (`post_action_command`), Control Hub Live Reload + đổi phím tắt trực tiếp trong UI.
 - [x] **M6 — Hardening & Stress Tests:**
   - `win32_hardening_stress.rs`: 100 vòng capture/crop/clipboard/trim liên tục — **0 GDI leak, 0 USER leak, 0 handle leak, RAM ổn định**.
-  - `hardening_4k_tests.rs`: 4K UHD (`3840×2160`) Rasterizer + Rounded Corners + Pastel Beautifier + WebP encoder.
+  - `hardening_4k_tests.rs`: 4K UHD (`3840×2160`) Rasterizer + Rounded Corners + Mesh Backdrop Beautifier + WebP encoder.
   - `win32_video_contract.rs`: Media Foundation H.264 + AAC Audio muxing thật trên Windows.
 - [x] **M7 (Windows) — Đóng gói & Phân phối:**
   - `dist/skyfSnap-v0.1.0-windows-x64-portable.zip` (**`414.24 KB`**) kèm `skyfSnap.exe`, `Install-skyfSnap.ps1`, `Uninstall-skyfSnap.ps1`, `README.txt`.

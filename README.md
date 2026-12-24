@@ -38,7 +38,7 @@
 - **Preview &amp; Vector Editor (Light / Dark Mode):**
   - 8 markup tools: `Pen`, `Highlight`, `Arrow`, `Box`, **Unicode/Vietnamese `Text`**, auto-incrementing **`1-2-3` step badges**, `Blur` mosaic, and `Spotlight`.
   - **Paint-Style Stroke Size Slider (`1px`–`24px`)** via drag, mouse wheel, or `[` / `]`.
-  - **1-Click Showcase Background Beautifier:** 6 Pastel &amp; Transparent presets + soft drop shadow + smooth `14px` rounded corners by default.
+  - **1-Click Showcase Background Beautifier:** 5 mesh gradients (Aurora, Sunset, Ocean, Mist, Midnight) &amp; Transparent + layered soft shadow + smooth `14px` rounded corners by default.
   - Infinite Undo/Redo + **Auto-Sync Clipboard** after every edit.
 - **Ultra-Small, Crisp Hardware Video &amp; Compact GIF:**
   - **Windows Media Foundation H.264 Main Profile (GPU)** + **WASAPI Loopback System Audio (AAC 128 kbps)** + **FastStart MP4** (`moov` before `mdat`) + **Adaptive VFR** (skips static frames for razor-sharp UI text at minimal file size).

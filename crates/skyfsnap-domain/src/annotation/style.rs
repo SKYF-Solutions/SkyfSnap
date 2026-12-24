@@ -4,6 +4,8 @@ use crate::color::ColorRgba;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ToolKind {
+    /// Pick, move, resize or delete existing annotations.
+    Select,
     Freehand,
     Highlighter,
     Arrow,
@@ -18,6 +20,7 @@ pub enum ToolKind {
 impl ToolKind {
     pub fn label(self) -> &'static str {
         match self {
+            Self::Select => "Select",
             Self::Freehand => "Pen",
             Self::Highlighter => "Highlight",
             Self::Arrow => "Arrow",

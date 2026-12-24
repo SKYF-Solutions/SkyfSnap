@@ -6,6 +6,8 @@ pub mod alias_registry;
 #[cfg(windows)]
 pub mod audio_wasapi;
 #[cfg(windows)]
+mod backdrop_d2d;
+#[cfg(windows)]
 pub mod capture_dxgi;
 #[cfg(windows)]
 pub mod clipboard;

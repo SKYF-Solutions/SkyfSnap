@@ -34,6 +34,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_numerics_shim::translation;
 
+use crate::backdrop_d2d::{backdrop_brush, paint_shadow};
 use crate::settings_d2d::{ControlHit, Page, SettingsState, EDITABLE_HOTKEYS};
 
 const SIDEBAR_W: f32 = 196.0;
@@ -253,14 +254,13 @@ pub(crate) struct Anim {
     page_in: f32,
     toggles: [f32; TOGGLES.len()],
     pad: [f32; 2],
-    grad: [f32; 6],
-    grad_alpha: f32,
+    /// Opacity of each backdrop, so a change cross-fades.
+    presets: [f32; BackgroundPreset::ALL.len()],
     status: f32,
 }
 
 impl Anim {
     fn target(s: &AppSettings, page: Page, status_visible: bool) -> Self {
-        let (c0, c1) = s.beautifier.preset.gradient_stops();
         let (px, py) = if s.beautifier.enabled {
             s.beautifier.resolved_padding(SAMPLE.0, SAMPLE.1)
         } else {
@@ -271,12 +271,7 @@ impl Anim {
             page_in: 1.0,
             toggles: TOGGLES.map(|t| f32::from(u8::from(toggle_on(s, t)))),
             pad: [px as f32 / 100.0, py as f32 / 100.0],
-            grad: [c0.r, c0.g, c0.b, c1.r, c1.g, c1.b].map(|v| f32::from(v) / 255.0),
-            grad_alpha: if s.beautifier.preset.is_transparent() {
-                0.0
-            } else {
-                1.0
-            },
+            presets: BackgroundPreset::ALL.map(|p| f32::from(u8::from(p == s.beautifier.preset))),
             status: f32::from(u8::from(status_visible)),
         }
     }
@@ -308,7 +303,6 @@ impl Anim {
         };
         ease(&mut self.nav, to.nav);
         ease(&mut self.page_in, to.page_in);
-        ease(&mut self.grad_alpha, to.grad_alpha);
         ease(&mut self.status, to.status);
         for (c, t) in self.toggles.iter_mut().zip(to.toggles) {
             ease(c, t);
@@ -316,7 +310,7 @@ impl Anim {
         for (c, t) in self.pad.iter_mut().zip(to.pad) {
             ease(c, t);
         }
-        for (c, t) in self.grad.iter_mut().zip(to.grad) {
+        for (c, t) in self.presets.iter_mut().zip(to.presets) {
             ease(c, t);
         }
         *self != to
@@ -1015,19 +1009,8 @@ impl Cx<'_> {
         for (i, preset) in BackgroundPreset::ALL.into_iter().enumerate() {
             let hit = ControlHit::BgPreset(i);
             let r = self.rect_of(hit);
-            if preset.is_transparent() {
-                self.checker(r, 6.0);
-            } else {
-                let (a, b) = preset.gradient_stops();
-                let c = |c: skyfsnap_domain::color::ColorRgba| D2D1_COLOR_F {
-                    r: f32::from(c.r) / 255.0,
-                    g: f32::from(c.g) / 255.0,
-                    b: f32::from(c.b) / 255.0,
-                    a: 1.0,
-                };
-                let grad = self.gradient(r, c(a), c(b))?;
-                self.fill(r, 6.0, &grad);
-            }
+            let fill = backdrop_brush(&self.g.rt, preset, &r, 6.0, 1.0)?;
+            self.fill(r, 6.0, &fill);
             self.stroke(r, 6.0, &p.line, 1.0);
             let active = swatch_active(preset);
             if active {
@@ -1056,21 +1039,6 @@ impl Cx<'_> {
             &PADS.map(|(pad, label)| (ControlHit::BgPad(pad), label, cfg.padding == pad)),
         );
         Ok(())
-    }
-
-    /// Checkerboard, the usual sign for transparency.
-    fn checker(&self, r: D2D_RECT_F, cell: f32) {
-        self.fill(r, 6.0, &self.p.card);
-        let (cols, rows) = (
-            ((r.right - r.left) / cell) as i32,
-            ((r.bottom - r.top) / cell) as i32,
-        );
-        for y in 0..rows {
-            for x in (y % 2..cols).step_by(2) {
-                let (l, t) = (r.left + x as f32 * cell, r.top + y as f32 * cell);
-                self.fill(rect(l, t, l + cell, t + cell), 0.0, &self.p.line);
-            }
-        }
     }
 
     /// Sample screenshot rendered with the same padding and corner rules as the real export.
@@ -1108,31 +1076,14 @@ impl Cx<'_> {
         let radius = cfg.resolved_radius(SAMPLE.0, SAMPLE.1) * s;
         if shown > 0.01 {
             let outer = cfg.resolved_outer_radius(SAMPLE.0, SAMPLE.1) * s;
-            if a.grad_alpha < 0.99 {
-                self.checker(frame, 8.0);
-            }
-            let g = &a.grad;
-            let alpha = a.grad_alpha * shown;
-            let c = |i: usize| D2D1_COLOR_F {
-                r: g[i],
-                g: g[i + 1],
-                b: g[i + 2],
-                a: alpha,
-            };
-            let grad = self.gradient(frame, c(0), c(3))?;
-            self.fill(frame, outer, &grad);
-            if cfg.shadow {
-                let shade = solid(&self.g.rt, 0x0A1830, 0.028 * shown)?;
-                for i in 1..=8 {
-                    let d = i as f32 * 1.7;
-                    let sr = inset(shot, -d);
-                    self.fill(
-                        rect(sr.left, sr.top + 5.0, sr.right, sr.bottom + 5.0),
-                        radius + d,
-                        &shade,
-                    );
+            for (preset, weight) in BackgroundPreset::ALL.into_iter().zip(a.presets) {
+                if weight > 0.01 {
+                    let fill = backdrop_brush(&self.g.rt, preset, &frame, 8.0, weight * shown)?;
+                    self.fill(frame, outer, &fill);
                 }
             }
+            let layers = cfg.shadow_layers((a.pad[1] * 100.0) as u32);
+            paint_shadow(&self.g.rt, &shot, radius, &layers, s, shown)?;
         }
         self.sample_shot(shot, radius)?;
         unsafe { self.g.rt.PopAxisAlignedClip() };

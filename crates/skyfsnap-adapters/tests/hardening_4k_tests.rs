@@ -53,7 +53,7 @@ fn handles_4k_capture_through_rasterizer_beautifier_and_codec_cleanly() {
             &rasterized,
             &BeautifierConfig {
                 enabled: true,
-                preset: BackgroundPreset::PastelRose,
+                preset: BackgroundPreset::Aurora,
                 ..BeautifierConfig::default()
             },
         )

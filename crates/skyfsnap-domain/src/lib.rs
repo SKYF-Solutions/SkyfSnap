@@ -5,6 +5,7 @@
 
 pub mod action;
 pub mod annotation;
+pub mod backdrop;
 pub mod beautifier;
 pub mod color;
 pub mod error;

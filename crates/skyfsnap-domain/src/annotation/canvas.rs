@@ -4,10 +4,19 @@ use crate::annotation::shape::AnnotationShape;
 use crate::color::ColorRgba;
 use crate::geometry::Point;
 
+/// One reversible change. Applying it yields the change that reverts it.
+#[derive(Debug, Clone)]
+enum Edit {
+    Insert(usize, AnnotationShape),
+    Remove(usize),
+    Replace(usize, AnnotationShape),
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct AnnotationCanvas {
     shapes: Vec<AnnotationShape>,
-    redo_stack: Vec<AnnotationShape>,
+    undo_stack: Vec<Edit>,
+    redo_stack: Vec<Edit>,
     next_step_number: u32,
 }
 
@@ -15,6 +24,7 @@ impl AnnotationCanvas {
     pub fn new() -> Self {
         Self {
             shapes: Vec::new(),
+            undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             next_step_number: 1,
         }
@@ -29,7 +39,7 @@ impl AnnotationCanvas {
     }
 
     pub fn can_undo(&self) -> bool {
-        !self.shapes.is_empty()
+        !self.undo_stack.is_empty()
     }
 
     pub fn can_redo(&self) -> bool {
@@ -46,7 +56,7 @@ impl AnnotationCanvas {
             self.next_step_number = self.next_step_number.max(number + 1);
         }
         self.shapes.push(shape);
-        self.redo_stack.clear();
+        self.record(Edit::Remove(self.shapes.len() - 1));
     }
 
     /// Convenience helper that creates and pushes a `StepBadge` using the next automatic sequence number.
@@ -59,30 +69,86 @@ impl AnnotationCanvas {
             color,
             radius,
         });
-        self.redo_stack.clear();
+        self.record(Edit::Remove(self.shapes.len() - 1));
         num
     }
 
+    /// Remove one shape, whatever its position in the stacking order.
+    pub fn remove(&mut self, index: usize) -> bool {
+        if index >= self.shapes.len() {
+            return false;
+        }
+        let revert = self.apply(Edit::Remove(index));
+        self.record(revert);
+        true
+    }
+
+    /// Replace one shape as a single undoable step.
+    pub fn replace(&mut self, index: usize, shape: AnnotationShape) -> bool {
+        if index >= self.shapes.len() {
+            return false;
+        }
+        let revert = self.apply(Edit::Replace(index, shape));
+        self.record(revert);
+        true
+    }
+
+    /// Show an intermediate state (e.g. mid-drag) without touching the history. Finish with
+    /// [`Self::commit_live`] so the whole gesture undoes at once.
+    pub fn set_live(&mut self, index: usize, shape: AnnotationShape) {
+        if let Some(slot) = self.shapes.get_mut(index) {
+            *slot = shape;
+        }
+    }
+
+    /// Record a finished [`Self::set_live`] gesture that started from `before`.
+    pub fn commit_live(&mut self, index: usize, before: AnnotationShape) {
+        if self.shapes.get(index).is_some_and(|now| *now != before) {
+            self.record(Edit::Replace(index, before));
+        }
+    }
+
     pub fn undo(&mut self) -> bool {
-        let Some(removed) = self.shapes.pop() else {
+        let Some(edit) = self.undo_stack.pop() else {
             return false;
         };
-        self.redo_stack.push(removed);
-        self.recompute_next_step_number();
+        let revert = self.apply(edit);
+        self.redo_stack.push(revert);
         true
     }
 
     pub fn redo(&mut self) -> bool {
-        let Some(restored) = self.redo_stack.pop() else {
+        let Some(edit) = self.redo_stack.pop() else {
             return false;
         };
-        self.shapes.push(restored);
-        self.recompute_next_step_number();
+        let revert = self.apply(edit);
+        self.undo_stack.push(revert);
         true
+    }
+
+    fn record(&mut self, revert: Edit) {
+        self.undo_stack.push(revert);
+        self.redo_stack.clear();
+    }
+
+    fn apply(&mut self, edit: Edit) -> Edit {
+        let revert = match edit {
+            Edit::Insert(i, shape) => {
+                self.shapes.insert(i, shape);
+                Edit::Remove(i)
+            }
+            Edit::Remove(i) => Edit::Insert(i, self.shapes.remove(i)),
+            Edit::Replace(i, shape) => {
+                Edit::Replace(i, std::mem::replace(&mut self.shapes[i], shape))
+            }
+        };
+        self.recompute_next_step_number();
+        revert
     }
 
     pub fn clear(&mut self) {
         self.shapes.clear();
+        self.undo_stack.clear();
         self.redo_stack.clear();
         self.next_step_number = 1;
     }
@@ -159,5 +225,43 @@ mod tests {
 
         assert!(canvas.redo());
         assert_eq!(canvas.next_step_number(), 3);
+    }
+
+    #[test]
+    fn a_whole_drag_undoes_in_one_step() {
+        let mut canvas = AnnotationCanvas::new();
+        let at = |x| Point { x, y: 0 };
+        canvas.push_next_step_badge(at(0), ColorRgba::rgb(255, 0, 0), 14.0);
+        let before = canvas.shapes()[0].clone();
+        for x in 1..=30 {
+            canvas.set_live(0, before.translated(x, 0));
+        }
+        canvas.commit_live(0, before.clone());
+
+        assert_eq!(canvas.shapes()[0], before.translated(30, 0));
+        assert!(canvas.undo());
+        assert_eq!(canvas.shapes()[0], before);
+        assert!(canvas.redo());
+        assert_eq!(canvas.shapes()[0], before.translated(30, 0));
+    }
+
+    #[test]
+    fn deleting_from_the_middle_restores_order_and_numbering() {
+        let mut canvas = AnnotationCanvas::new();
+        for x in 0..3 {
+            canvas.push_next_step_badge(Point { x, y: 0 }, ColorRgba::rgb(255, 0, 0), 14.0);
+        }
+        let original = canvas.shapes().to_vec();
+
+        assert!(canvas.remove(1));
+        assert_eq!(canvas.shapes().len(), 2);
+        assert!(canvas.remove(1));
+        assert_eq!(canvas.next_step_number(), 2);
+        assert!(!canvas.remove(7));
+
+        assert!(canvas.undo());
+        assert!(canvas.undo());
+        assert_eq!(canvas.shapes(), original);
+        assert_eq!(canvas.next_step_number(), 4);
     }
 }
