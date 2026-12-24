@@ -14,7 +14,11 @@
 </p>
 
 <p align="center">
-  <code>~894 KB EXE</code> &bull; <code>~510 KB Portable ZIP</code> &bull; <code>~1.9 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>71/71 Tests</code>
+  <code>~980 KB EXE</code> &bull; <code>~568 KB Portable ZIP</code> &bull; <code>~1.9 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>88/88 Tests</code>
+</p>
+
+<p align="center">
+  <img src="docs/images/editor.png" alt="Màn hình preview với tiêu đề tô sáng, khung, đánh số, mũi tên, chữ và email đã làm mờ" width="860" />
 </p>
 
 ---
@@ -23,7 +27,7 @@
 
 | Tiêu chí | **SkyfSnap (`ss`)** | Windows Snipping Tool | ShareX |
 | :--- | :---: | :---: | :---: |
-| **Dung lượng bộ cài / EXE** | **~894 KB EXE / ~510 KB ZIP** | UWP nặng (WinAppSDK) | ~100 MB + ~90 MB FFmpeg |
+| **Dung lượng bộ cài / EXE** | **~980 KB EXE / ~568 KB ZIP** | UWP nặng (WinAppSDK) | ~100 MB + ~90 MB FFmpeg |
 | **RAM chạy nền (Idle)** | **~1.9 MB Private / ~5.5 MB WS** | 50–120 MB | 25–60 MB (150+ MB khi dùng) |
 | **Chặn `PrintScreen` Win11** | **Có (1 phím dùng toàn bộ app)** | Mặc định | Cần cấu hình phức tạp |
 | **Quay Video H.264 + Audio** | **Hardware native (0 MB FFmpeg)** | Chậm, file nặng | Cần tải FFmpeg ~90 MB |
@@ -36,6 +40,7 @@
 - **Unified `PrintScreen` Mode Bar:** Bấm `PrintScreen` (hoặc `Alt+A`, hoặc gõ `ss` trong Windows Search / `Win+R`) để chọn tức thì: **Chụp ảnh**, **Quay Video**, **Cuộn trang**, **OCR / QR**, **Ghim ảnh**, **Cài đặt**.
 - **Chụp màn hình siêu tốc đa màn hình 4K (HiDPI PerMonitorV2):** Smart Window auto-snap không viền bóng thừa, kính lúp soi pixel 11×11, Color Picker (`C` copy `#RRGGBB`), chụp lại vùng cũ (`Ctrl+Shift+L`).
 - **Preview &amp; Edit (Light / Dark Mode):**
+  - **Vẽ xong vẫn sửa được:** kéo để di chuyển, kéo chấm tròn để đổi cỡ, đổi màu, bấm đúp để sửa chữ, `Delete` để xóa; công cụ **Chọn** (`V`).
   - 8 công cụ vẽ vector: `Pen`, `Highlight`, `Arrow`, `Box`, **`Text` phụ đề tiếng Việt có dấu**, **`1-2-3` tự tăng**, `Blur` Mosaic, `Spotlight`.
   - **Thanh trượt độ dày nét giống Paint (`1px`–`24px`)** kéo chuột / lăn con lăn / phím `[` `]`.
   - **Showcase Background Beautifier:** 5 nền loang màu (Cực quang, Hoàng hôn, Đại dương, Sương mai, Nửa đêm) &amp; Trong suốt chọn 1-click + đổ bóng mềm + mặc định tự bo tròn 4 góc `14px` cực sạch.
@@ -48,6 +53,38 @@
   - **Pin to Screen + Ghost Click-Through Mode:** Ghim ảnh nổi Always-on-Top, lăn chuột Zoom, `Ctrl+Lăn` chỉnh độ mờ, phím **`G`** bật bấm xuyên chuột xuống IDE/Browser (giữ **`Alt`** để tóm lại).
   - **Offline OCR tiếng Việt (`Windows.Media.Ocr`) + 1-Click `Che PII`:** Tự động tìm và làm mờ Email, SĐT, IPv4, JWT, API Key (`sk-`, `ghp_`, `AKIA`, `Bearer ...`), số thẻ 16 số.
   - **Pure-Rust QR Scanner**, **Scrolling Capture** (tự cuộn &amp; tự loại header/footer dính), **Quick History (`history.jsonl`, 0 MB RAM)**, **Shell Drag &amp; Drop Toast**, và **External CLI Action Hook (`post_action_command`)**.
+
+---
+
+## Hình ảnh
+
+> Báo cáo trong ảnh là dữ liệu mẫu.
+
+### Một phím cho mọi kiểu chụp
+
+Bấm `PrintScreen`, màn hình đứng yên và hiện thanh chọn: chụp ảnh, quay video, cuộn trang, OCR / QR, ghim ảnh, cài đặt. Kéo chuột để chọn vùng; kính lúp cho thấy đúng từng pixel và mã màu.
+
+<p align="center">
+  <img src="docs/images/mode-bar.png" alt="Thanh chọn sáu chế độ" width="620" />
+</p>
+<p align="center">
+  <img src="docs/images/capture.png" alt="Đang chọn một biểu đồ trên màn hình, có nhãn kích thước và kính lúp" width="760" />
+</p>
+
+### Khung nền
+
+Cực quang, Hoàng hôn, Đại dương, Sương mai, Nửa đêm và Trong suốt. Mặc định tắt; nhấn `G` trong màn hình preview để thêm.
+
+<p align="center">
+  <img src="docs/images/backdrops.png" alt="Cùng một ảnh trên sáu loại khung nền" width="860" />
+</p>
+
+### Cài đặt, giao diện sáng và tối
+
+<p align="center">
+  <img src="docs/images/settings-backdrop.png" alt="Trang Khung nền ở giao diện sáng" width="49%" />
+  <img src="docs/images/settings-hotkeys.png" alt="Trang Phím tắt ở giao diện tối" width="49%" />
+</p>
 
 ---
 

@@ -14,7 +14,11 @@
 </p>
 
 <p align="center">
-  <code>~894 KB EXE</code> &bull; <code>~510 KB Portable ZIP</code> &bull; <code>~1.9 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>71/71 Tests</code>
+  <code>~980 KB EXE</code> &bull; <code>~568 KB Portable ZIP</code> &bull; <code>~1.9 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>88/88 Tests</code>
+</p>
+
+<p align="center">
+  <img src="docs/images/editor.png" alt="Preview editor with a highlighted title, box, step badges, arrow, text and blurred emails" width="860" />
 </p>
 
 ---
@@ -23,7 +27,7 @@
 
 | Metric | **SkyfSnap (`ss`)** | Windows Snipping Tool | ShareX |
 | :--- | :---: | :---: | :---: |
-| **Binary / Installer Size** | **~894 KB EXE / ~510 KB ZIP** | Heavy UWP / WinAppSDK | ~100 MB + ~90 MB FFmpeg |
+| **Binary / Installer Size** | **~980 KB EXE / ~568 KB ZIP** | Heavy UWP / WinAppSDK | ~100 MB + ~90 MB FFmpeg |
 | **Idle Memory (RAM)** | **~1.9 MB Private / ~5.5 MB WS** | 50–120 MB | 25–60 MB (150+ MB active) |
 | **Win11 `PrintScreen` Hijack** | **Yes (1 key for everything)** | Default | Complex setup |
 | **Hardware H.264 + Audio** | **Native GPU/AAC (0 MB FFmpeg)** | Slow, large files | Requires ~90 MB FFmpeg |
@@ -36,6 +40,7 @@
 - **Unified `PrintScreen` Mode Bar:** Press `PrintScreen` (or `Alt+A`, or type `ss` in Windows Search / `Win+R`) to switch in 1 click between **Capture**, **Record Video/GIF**, **Scrolling Capture**, **OCR / QR**, **Pin Clipboard**, and **Settings**.
 - **Instant Multi-Monitor 4K Capture (HiDPI PerMonitorV2):** Shadow-free Smart Window detection, 11×11 pixel magnifier loupe, live Color Picker (`C` copies `#RRGGBB`), and Capture Last Region (`Ctrl+Shift+L`).
 - **Preview &amp; Vector Editor (Light / Dark Mode):**
+  - **Everything you draw stays editable:** drag to move, resize with handles, recolor, double-click text to edit, `Delete` to remove; `Select` tool (`V`).
   - 8 markup tools: `Pen`, `Highlight`, `Arrow`, `Box`, **Unicode/Vietnamese `Text`**, auto-incrementing **`1-2-3` step badges**, `Blur` mosaic, and `Spotlight`.
   - **Paint-Style Stroke Size Slider (`1px`–`24px`)** via drag, mouse wheel, or `[` / `]`.
   - **1-Click Showcase Background Beautifier:** 5 mesh gradients (Aurora, Sunset, Ocean, Mist, Midnight) &amp; Transparent + layered soft shadow + smooth `14px` rounded corners by default.
@@ -51,6 +56,38 @@
 
 ---
 
+## Screenshots
+
+> The app interface is currently in Vietnamese. The report shown is sample data.
+
+### One key, every capture mode
+
+`PrintScreen` freezes the screen and shows the mode bar: capture, record video, scroll, OCR / QR, pin and settings. Drag to select; the magnifier shows the exact pixel and its color.
+
+<p align="center">
+  <img src="docs/images/mode-bar.png" alt="Mode bar with the six capture modes" width="620" />
+</p>
+<p align="center">
+  <img src="docs/images/capture.png" alt="Selecting a chart on screen, with the size label and pixel magnifier" width="760" />
+</p>
+
+### Backdrops
+
+Aurora, Sunset, Ocean, Mist, Midnight and Transparent. Off by default; press `G` in the editor to add one.
+
+<p align="center">
+  <img src="docs/images/backdrops.png" alt="The same screenshot on each of the six backdrops" width="860" />
+</p>
+
+### Settings, light and dark
+
+<p align="center">
+  <img src="docs/images/settings-backdrop.png" alt="Backdrop settings in the light theme" width="49%" />
+  <img src="docs/images/settings-hotkeys.png" alt="Shortcut settings in the dark theme" width="49%" />
+</p>
+
+---
+
 ## Quick Install (Windows 10/11)
 
 1. Download `skyfSnap-v0.1.2-windows-x64-portable.zip` (or `skyfSnap-v0.1.2-windows-x64-setup.exe`) from **Releases**.
@@ -62,7 +99,7 @@
 ## Build &amp; Test from Source
 
 ```powershell
-# Format check, strict clippy (-D warnings), and full 71-test suite (incl. 100x leak & 4K stress tests)
+# Format check, strict clippy (-D warnings), and full 88-test suite (incl. 100x leak & 4K stress tests)
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
