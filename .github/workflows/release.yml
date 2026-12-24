@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v0.1.2)'
+        description: 'Release tag (e.g. v0.1.3)'
         required: true
-        default: 'v0.1.2'
+        default: 'v0.1.3'
 
 permissions:
   contents: write
@@ -62,33 +62,25 @@ jobs:
 
             **English** · Tiếng Việt ở bên dưới
 
-            ### What's new in v0.1.2
-            - **Edit after drawing** — text, step numbers, arrows, boxes, blur areas and strokes are now objects: drag to move, drag a round handle to resize, `Delete` to remove, double-click text to edit it.
-            - **Select tool (`V`)** — pick and move anything you have drawn; arrow keys nudge it.
-            - **New backdrops** — five mesh gradients (Aurora, Sunset, Ocean, Mist, Midnight) with a softer shadow and even padding on all sides.
-
-            ### Fixes
-            - Highlighter strokes no longer darken at their joints.
-            - Backdrop colours and shadow in the preview match the exported image.
+            ### What's new in v0.1.3
+            - **English interface** — the whole app is now available in English and Vietnamese. Switch any time in Settings → System → Language; every window changes immediately.
+            - **Follows Windows** — new installs start in Vietnamese on Vietnamese Windows, and in English everywhere else.
+            - **Tray menu and notifications** use the language you choose.
 
             ### Updating
-            Download the new version and install it over the old one; your settings are kept. A pastel backdrop you chose earlier switches to the closest new one.
+            Download the new version and install it over the old one; your settings are kept. The app stays in Vietnamese after updating until you switch it.
 
             ---
 
             **Tiếng Việt**
 
-            ### Có gì mới trong v0.1.2
-            - **Chỉnh sửa sau khi vẽ** — chữ, số, mũi tên, khung, vùng mờ và nét vẽ đều là đối tượng: kéo để di chuyển, kéo chấm tròn để đổi cỡ, `Delete` để xóa, bấm đúp vào chữ để sửa.
-            - **Công cụ Chọn (`V`)** — chọn và di chuyển mọi hình đã vẽ; phím mũi tên để nhích từng chút.
-            - **Khung nền mới** — 5 nền loang màu Cực quang, Hoàng hôn, Đại dương, Sương mai, Nửa đêm, cùng bóng đổ mềm hơn và lề đều bốn phía.
-
-            ### Sửa lỗi
-            - Nét tô sáng không còn bị đậm ở chỗ nối.
-            - Bóng và màu nền trong preview khớp với ảnh xuất ra.
+            ### Có gì mới trong v0.1.3
+            - **Giao diện tiếng Anh** — toàn bộ app có tiếng Việt và tiếng Anh. Đổi bất cứ lúc nào ở Cài đặt → Hệ thống → Ngôn ngữ, mọi cửa sổ đổi theo ngay.
+            - **Theo ngôn ngữ Windows** — máy cài mới dùng Windows tiếng Việt thì app hiện tiếng Việt, còn lại hiện tiếng Anh.
+            - **Menu khay hệ thống và thông báo** cũng theo ngôn ngữ đã chọn.
 
             ### Cập nhật từ bản cũ
-            Tải bản mới rồi cài đè lên, cài đặt cũ được giữ nguyên. Nền pastel đã chọn trước đây tự chuyển sang nền mới gần nhất.
+            Tải bản mới rồi cài đè lên, cài đặt cũ được giữ nguyên. App vẫn là tiếng Việt cho đến khi bạn đổi.
 
             ---
 

@@ -90,7 +90,7 @@ Aurora, Sunset, Ocean, Mist, Midnight and Transparent. Off by default; press `G`
 
 ## Quick Install (Windows 10/11)
 
-1. Download `skyfSnap-v0.1.2-windows-x64-portable.zip` (or `skyfSnap-v0.1.2-windows-x64-setup.exe`) from **Releases**.
+1. Download `skyfSnap-v0.1.3-windows-x64-portable.zip` (or `skyfSnap-v0.1.3-windows-x64-setup.exe`) from **Releases**.
 2. Extract and right-click **`Install-skyfSnap.ps1` → Run with PowerShell** (per-user, no Admin required; registers `ss` alias &amp; login startup) — or launch `skyfSnap.exe` directly in Portable mode.
 3. Press **`PrintScreen`** and snap away!
 

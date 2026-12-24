@@ -90,7 +90,7 @@ Cực quang, Hoàng hôn, Đại dương, Sương mai, Nửa đêm và Trong su�
 
 ## Cài đặt nhanh (Windows 10/11)
 
-1. Tải `skyfSnap-v0.1.2-windows-x64-portable.zip` (hoặc `skyfSnap-v0.1.2-windows-x64-setup.exe`) từ mục **Releases**.
+1. Tải `skyfSnap-v0.1.3-windows-x64-portable.zip` (hoặc `skyfSnap-v0.1.3-windows-x64-setup.exe`) từ mục **Releases**.
 2. Giải nén và chuột phải **`Install-skyfSnap.ps1` → Run with PowerShell** (không cần quyền Admin; tự đăng ký alias `ss`, tự khởi động cùng Windows) — hoặc chạy thẳng `skyfSnap.exe` ở chế độ Portable.
 3. Bấm **`PrintScreen`** để bắt đầu!
 
