@@ -186,7 +186,7 @@ d:\AI\skyfSnap\
 │           └── di.rs                       # Composition Root (nối Win hoặc Mac adapters theo target_os)
 │
 ├── packaging\
-│   ├── windows\                            # NSIS/Inno Setup installer + manifest DPI PerMonitorV2
+│   ├── windows\                            # NSIS installer + manifest DPI PerMonitorV2
 │   └── macos\                              # Info.plist, Entitlements.plist, sign & notarize scripts
 │
 └── .github\

@@ -37,6 +37,12 @@ jobs:
       - name: Build optimized release binary
         run: cargo build --release --bin skyfSnap
 
+      - name: Install NSIS
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+
       - name: Report release binary size & build portable package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -45,7 +51,7 @@ jobs:
           $mb = [math]::Round($file.Length / 1MB, 2)
           Write-Host "Windows release size: $mb MB ($($file.Length) bytes)"
           if ($file.Length -gt 5MB) { throw "Release binary exceeded 5 MB budget!" }
-          & ./packaging/windows/build_release.ps1 -SkipChecks
+          & ./packaging/windows/build_release.ps1 -SkipChecks -RequireInstaller
 
       - name: Report release binary size (macOS)
         if: runner.os == 'macOS'

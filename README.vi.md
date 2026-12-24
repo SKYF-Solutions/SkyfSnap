@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <code>~980 KB EXE</code> &bull; <code>~568 KB Portable ZIP</code> &bull; <code>~1.9 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>90/90 Tests</code>
+  <code>~640 KB EXE</code> &bull; <code>~380 KB Portable ZIP</code> &bull; <code>~2 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>93/93 Tests</code>
 </p>
 
 <p align="center">
@@ -25,13 +25,16 @@
 
 ## Tại sao chọn SkyfSnap (`ss`)?
 
-| Tiêu chí | **SkyfSnap (`ss`)** | Windows Snipping Tool | ShareX |
-| :--- | :---: | :---: | :---: |
-| **Dung lượng bộ cài / EXE** | **~980 KB EXE / ~568 KB ZIP** | UWP nặng (WinAppSDK) | ~100 MB + ~90 MB FFmpeg |
-| **RAM chạy nền (Idle)** | **~1.9 MB Private / ~5.5 MB WS** | 50–120 MB | 25–60 MB (150+ MB khi dùng) |
-| **Chặn `PrintScreen` Win11** | **Có (1 phím dùng toàn bộ app)** | Mặc định | Cần cấu hình phức tạp |
-| **Quay Video H.264 + Audio** | **Hardware native (0 MB FFmpeg)** | Chậm, file nặng | Cần tải FFmpeg ~90 MB |
-| **Gửi nhanh Zalo/Discord/Slack** | **Auto-copy ảnh (`PNG`) &amp; file MP4 (`CF_HDROP`)** | Chỉ copy ảnh | Cần cấu hình workflow |
+| | **SkyfSnap (`ss`)** |
+| :--- | :--- |
+| **App** | ~640 KB, một file `.exe` duy nhất, không cần cài thêm gì |
+| **Bộ cài** | ~450 KB, không cần quyền Admin |
+| **RAM chạy nền** | ~2 MB riêng, ~6,6 MB working set |
+| **Quay video** | H.264 + âm thanh máy tính bằng Windows Media Foundation, không cần FFmpeg |
+| **Gửi nhanh** | Ảnh và video tự sao chép: bấm `Ctrl+V` trong Zalo, Discord, Slack |
+| **Riêng tư** | Không kết nối mạng; đọc chữ và che thông tin đều chạy trên máy bạn |
+| **Giấy phép** | Miễn phí, mã nguồn mở (MIT) |
+
 
 ---
 
@@ -51,8 +54,8 @@
   - Thanh HUD nổi tự ẩn khỏi video (`WDA_EXCLUDEFROMCAPTURE`).
 - **Vũ khí tiện ích hàng ngày:**
   - **Pin to Screen + Ghost Click-Through Mode:** Ghim ảnh nổi Always-on-Top, lăn chuột Zoom, `Ctrl+Lăn` chỉnh độ mờ, phím **`G`** bật bấm xuyên chuột xuống IDE/Browser (giữ **`Alt`** để tóm lại).
-  - **Offline OCR tiếng Việt (`Windows.Media.Ocr`) + 1-Click `Che PII`:** Tự động tìm và làm mờ Email, SĐT, IPv4, JWT, API Key (`sk-`, `ghp_`, `AKIA`, `Bearer ...`), số thẻ 16 số.
-  - **Pure-Rust QR Scanner**, **Scrolling Capture** (tự cuộn &amp; tự loại header/footer dính), **Quick History (`history.jsonl`, 0 MB RAM)**, **Shell Drag &amp; Drop Toast**, và **External CLI Action Hook (`post_action_command`)**.
+  - **Offline OCR tiếng Việt (`Windows.Media.Ocr`) + 1-Click `Che tự động`:** Tự động tìm và làm mờ Email, SĐT, IPv4, JWT, API Key (`sk-`, `ghp_`, `AKIA`, `Bearer ...`), số thẻ 16 số. Hãy xem lại ảnh trước khi gửi vì có thể sót. OCR dùng các ngôn ngữ đã cài trong Windows, nên cần gói tiếng Việt để đọc dấu chính xác.
+  - **Pure-Rust QR Scanner**, **Scrolling Capture** (tự cuộn &amp; tự loại header/footer dính), **Nhật ký chụp (`history.jsonl`, chưa có màn hình xem lại)**, **Shell Drag &amp; Drop Toast**, và **External CLI Action Hook (`post_action_command`)**.
 
 ---
 
@@ -99,7 +102,7 @@ Cực quang, Hoàng hôn, Đại dương, Sương mai, Nửa đêm và Trong su�
 ## Build &amp; Kiểm thử từ mã nguồn
 
 ```powershell
-# Kiểm tra format, strict clippy và chạy toàn bộ 90 tests (gồm 100x leak test & 4K stress test)
+# Kiểm tra format, strict clippy và chạy toàn bộ 93 tests (gồm 100x leak test & 4K stress test)
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

@@ -1,5 +1,6 @@
 //! Composition Root: wires concrete OS infrastructure & adapters into application use cases.
 
+#[cfg(windows)]
 use std::path::Path;
 #[cfg(windows)]
 use std::sync::atomic::{AtomicBool, Ordering};

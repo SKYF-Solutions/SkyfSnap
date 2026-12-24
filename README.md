@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <code>~980 KB EXE</code> &bull; <code>~568 KB Portable ZIP</code> &bull; <code>~1.9 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>90/90 Tests</code>
+  <code>~640 KB EXE</code> &bull; <code>~380 KB Portable ZIP</code> &bull; <code>~2 MB Private RAM</code> &bull; <code>4 ms IPC</code> &bull; <code>93/93 Tests</code>
 </p>
 
 <p align="center">
@@ -25,13 +25,16 @@
 
 ## Why SkyfSnap (`ss`)?
 
-| Metric | **SkyfSnap (`ss`)** | Windows Snipping Tool | ShareX |
-| :--- | :---: | :---: | :---: |
-| **Binary / Installer Size** | **~980 KB EXE / ~568 KB ZIP** | Heavy UWP / WinAppSDK | ~100 MB + ~90 MB FFmpeg |
-| **Idle Memory (RAM)** | **~1.9 MB Private / ~5.5 MB WS** | 50–120 MB | 25–60 MB (150+ MB active) |
-| **Win11 `PrintScreen` Hijack** | **Yes (1 key for everything)** | Default | Complex setup |
-| **Hardware H.264 + Audio** | **Native GPU/AAC (0 MB FFmpeg)** | Slow, large files | Requires ~90 MB FFmpeg |
-| **Instant Chat Sharing** | **Auto-copy PNG &amp; MP4 (`CF_HDROP`)** | Images only | Manual workflow setup |
+| | **SkyfSnap (`ss`)** |
+| :--- | :--- |
+| **App** | ~640 KB, a single `.exe` with nothing else to install |
+| **Installer** | ~450 KB, no admin rights needed |
+| **Idle memory** | ~2 MB private, ~6.6 MB working set |
+| **Video** | H.264 + system audio through Windows Media Foundation, no FFmpeg |
+| **Sharing** | Images and videos are copied automatically: press `Ctrl+V` in your chat app |
+| **Privacy** | Makes no network connections; OCR and redaction run on your computer |
+| **License** | Free and open source (MIT) |
+
 
 ---
 
@@ -51,8 +54,8 @@
   - Floating Mini-Bar HUD excluded from recordings (`WDA_EXCLUDEFROMCAPTURE`).
 - **Everyday Power Utilities:**
   - **Pin to Screen + Ghost Click-Through Mode:** Always-on-top floating screenshots with wheel zoom, `Ctrl+wheel` opacity, and **`G`** for click-through Ghost mode (hold **`Alt`** to grab/un-ghost).
-  - **Offline Native OCR (`Windows.Media.Ocr`) + 1-Click Smart Redact (`Che PII`):** Automatically detects and blurs emails, phone numbers, IPv4 addresses, JWTs, API keys (`sk-`, `ghp_`, `AKIA`, `Bearer ...`), and 16-digit card numbers.
-  - **Pure-Rust QR Scanner (`rqrr`)**, **Smart Scrolling Capture** (auto-ignores sticky top headers &amp; bottom footers), **Disk-Backed Quick History (`history.jsonl`, 0 MB idle RAM)**, **Native Shell Drag &amp; Drop Toast**, and **External CLI Action Hook (`post_action_command`)**.
+  - **Offline Native OCR (`Windows.Media.Ocr`) + 1-Click `Auto redact`:** Automatically detects and blurs emails, phone numbers, IPv4 addresses, JWTs, API keys (`sk-`, `ghp_`, `AKIA`, `Bearer ...`), and 16-digit card numbers. Check the image before sending, as some text can be missed. OCR uses the languages installed in Windows, so add the Vietnamese language pack to read Vietnamese accurately.
+  - **Pure-Rust QR Scanner (`rqrr`)**, **Smart Scrolling Capture** (auto-ignores sticky top headers &amp; bottom footers), **Capture Log (`history.jsonl`; no viewer in the app yet)**, **Native Shell Drag &amp; Drop Toast**, and **External CLI Action Hook (`post_action_command`)**.
 
 ---
 
@@ -99,7 +102,7 @@ Aurora, Sunset, Ocean, Mist, Midnight and Transparent. Off by default; press `G`
 ## Build &amp; Test from Source
 
 ```powershell
-# Format check, strict clippy (-D warnings), and full 90-test suite (incl. 100x leak & 4K stress tests)
+# Format check, strict clippy (-D warnings), and full 93-test suite (incl. 100x leak & 4K stress tests)
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

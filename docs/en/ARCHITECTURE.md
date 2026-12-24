@@ -138,7 +138,7 @@ SkyfSnap/
 │   └── skyfsnap-testkit/                   # [TEST ONLY] Shared in-memory fakes & domain fixtures
 │
 ├── apps/skyfsnap/                          # [COMPOSITION ROOT] main.rs, di.rs, build.rs (Windows icon + VersionInfo)
-├── packaging/                              # Windows Inno Setup / PowerShell scripts & macOS Info.plist / AppIcon
+├── packaging/                              # Windows NSIS / PowerShell scripts & macOS Info.plist / AppIcon
 └── .github/workflows/                      # ci.yml & release.yml
 ```
 

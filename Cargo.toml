@@ -8,6 +8,7 @@ members = [
     "crates/skyfsnap-infra-mac",
     "crates/skyfsnap-testkit",
     "apps/skyfsnap",
+    "vendor/g2p",
 ]
 
 [workspace.package]
@@ -30,3 +31,7 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# rqrr's field arithmetic without its 128 KB of lookup tables.
+[patch.crates-io]
+g2p = { path = "vendor/g2p" }

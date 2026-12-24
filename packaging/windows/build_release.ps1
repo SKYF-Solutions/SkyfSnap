@@ -1,10 +1,11 @@
 ﻿# skyfSnap (ss) — Automated Windows Release Packager
 # Runs full quality gates (fmt, clippy, tests), builds optimized release EXE,
 # packages Portable ZIP (with 1-click Install/Uninstall scripts + Quick Guide),
-# optionally compiles Inno Setup installer if ISCC.exe is installed, and generates SHA256SUMS.txt.
+# compiles the NSIS installer if makensis.exe is available, and generates SHA256SUMS.txt.
 
 param(
-    [switch]$SkipChecks
+    [switch]$SkipChecks,
+    [switch]$RequireInstaller
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,7 +14,9 @@ Push-Location $repoRoot
 
 try {
     $version = "0.1.3"
-    $exePath = Join-Path $repoRoot "target\release\skyfSnap.exe"
+    $exePath = Join-Path $repoRoot "target\x86_64-pc-windows-msvc\release\skyfSnap.exe"
+    # packaging/windows/size.toml relies on unstable flags whose spelling follows this version.
+    $toolchain = "1.95.0"
 
     if (-not $SkipChecks) {
         Write-Host "[1/4] Running fmt, strict clippy, and full test suite..." -ForegroundColor Cyan
@@ -30,12 +33,17 @@ try {
         & $exePath --quit 2>$null
         Start-Sleep -Milliseconds 300
     }
-    cargo build --release --bin skyfSnap
-    if ($LASTEXITCODE -ne 0) { throw "cargo build --release failed" }
+    rustup toolchain install $toolchain --profile minimal --component rust-src --no-self-update
+    if ($LASTEXITCODE -ne 0) { throw "Installing Rust $toolchain failed" }
+    $env:RUSTC_BOOTSTRAP = "1"
+    cargo "+$toolchain" --config packaging/windows/size.toml build --release --locked --bin skyfSnap
+    $buildExit = $LASTEXITCODE
+    Remove-Item Env:RUSTC_BOOTSTRAP
+    if ($buildExit -ne 0) { throw "cargo build --release failed" }
 
     $exeItem = Get-Item $exePath
-    if ($exeItem.Length -gt 5MB) {
-        throw "Release binary exceeded 5 MB budget: $($exeItem.Length) bytes"
+    if ($exeItem.Length -gt 750KB) {
+        throw "Release binary exceeded 750 KB budget: $($exeItem.Length) bytes"
     }
 
     Write-Host "[3/4] Assembling Portable ZIP distribution in dist\..." -ForegroundColor Cyan
@@ -64,7 +72,7 @@ Copyright (c) 2027 @skyf.vn — https://skyf.vn
    - Trong man hinh Preview & Edit:
        * But ve, To sang, Mui ten, Khung, go chu tieng Viet, Danh so, Lam mo, Tieu diem
        * Keo thanh truot (hoac lan chuot) de chinh do day net 1px..24px
-       * Bam 6 o mau Khung nen de doi nen Pastel / Trong suot tuc thi
+       * Bam 6 o mau Khung nen de doi nen loang mau / Trong suot tuc thi
        * Bam 'Che tu dong' de tu dong che Email / SDT / IP / API Key / JWT
        * Bam 'Ghim anh' de ghim noi (phim G bat Ghost xuyen chuot, giu Alt de tom lai)
        * Bam 'Quay' de quay H.264 MP4 + am thanh he thong (hoac GIF gon) -> tu Copy file de Ctrl+V dan thang vao Zalo/Discord/Slack!
@@ -83,24 +91,24 @@ Copyright (c) 2027 @skyf.vn — https://skyf.vn
     $standaloneExe = Join-Path $distDir "SkyfSnap-v$version-windows-x64.exe"
     Copy-Item $exePath $standaloneExe -Force
 
-    # Optional: compile Inno Setup .exe installer if ISCC.exe is installed
-    $isccExe = $null
-    $isccCmd = Get-Command "iscc.exe" -ErrorAction SilentlyContinue
-    if ($isccCmd) {
-        $isccExe = $isccCmd.Source
-    } elseif (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") {
-        $isccExe = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+    # Compile the installer with NSIS, whose own code adds well under 100 KB.
+    $makensis = (Get-Command "makensis.exe" -ErrorAction SilentlyContinue).Source
+    if (-not $makensis) {
+        $candidate = Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe"
+        if (Test-Path $candidate) { $makensis = $candidate }
     }
-    if ($isccExe) {
-        Write-Host "      Inno Setup detected ($isccExe) — compiling Windows Setup EXE..." -ForegroundColor Cyan
-        & $isccExe (Join-Path $PSScriptRoot "skyfSnap.iss")
-        if ($LASTEXITCODE -ne 0) { throw "Inno Setup (ISCC.exe) failed with exit code $LASTEXITCODE" }
+    if ($makensis) {
+        $setupPath = Join-Path $distDir "skyfSnap-v$version-windows-x64-setup.exe"
+        & $makensis /V2 /INPUTCHARSET UTF8 "/DVERSION=$version" "/DEXE=$exePath" "/DOUTFILE=$setupPath" (Join-Path $PSScriptRoot "skyfSnap.nsi")
+        if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE" }
+    } elseif ($RequireInstaller) {
+        throw "NSIS (makensis.exe) not found"
     } else {
-        Write-Host "      Inno Setup (ISCC.exe) not installed — Portable ZIP + Install-skyfSnap.ps1 ready (skyfSnap.iss verified for CI/ISCC)." -ForegroundColor Yellow
+        Write-Host "      NSIS not installed, skipping the installer." -ForegroundColor Yellow
     }
 
     Write-Host "[4/4] Generating SHA256SUMS.txt..." -ForegroundColor Cyan
-    $artifacts = Get-ChildItem -Path $distDir -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" }
+    $artifacts = Get-ChildItem -Path $distDir -File | Where-Object { $_.Name -like "*-v$version-*" }
     $sums = foreach ($art in $artifacts) {
         $hash = (Get-FileHash -Path $art.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         "$hash  $($art.Name)"

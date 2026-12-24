@@ -49,7 +49,7 @@ d:\AI\skyfSnap\
 ├── apps\
 │   └── skyfsnap\               # [Composition Root] DI wiring & entry point
 ├── packaging\
-│   ├── windows\                # Installer script (NSIS/Inno) + đăng ký alias 'ss'
+│   ├── windows\                # Installer script (NSIS) + đăng ký alias 'ss'
 │   └── macos\                  # Info.plist, Entitlements, Signing & Notarization script (.dmg)
 └── .github\
     └── workflows\              # CI (fmt, clippy, test, release build) cho Windows & macOS

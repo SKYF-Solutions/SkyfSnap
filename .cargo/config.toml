@@ -1,0 +1,8 @@
+# Link the VC runtime into the exe, so it starts on a freshly installed Windows without the Visual
+# C++ redistributable. The Universal CRT ships with Windows 10 and later and stays dynamic.
+[target.x86_64-pc-windows-msvc]
+rustflags = [
+    "-Ctarget-feature=+crt-static",
+    "-Clink-arg=/NODEFAULTLIB:libucrt.lib",
+    "-Clink-arg=/DEFAULTLIB:ucrt.lib",
+]

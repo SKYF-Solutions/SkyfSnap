@@ -1,0 +1,12 @@
+# Extra settings for the released exe, on top of .cargo/config.toml. They rebuild the standard
+# library for size and drop panic messages, which a windowed app never shows. Unstable, so
+# build_release.ps1 pins the toolchain.
+[build]
+target = "x86_64-pc-windows-msvc"
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-Zlocation-detail=none", "-Zunstable-options", "-Cpanic=immediate-abort"]
+
+[unstable]
+build-std = ["std", "panic_abort"]
+build-std-features = ["optimize_for_size"]

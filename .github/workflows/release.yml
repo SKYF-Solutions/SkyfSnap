@@ -29,10 +29,15 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Run quality gates, build EXE, Portable ZIP & Inno Setup Installer
+      - name: Install NSIS
         shell: pwsh
         run: |
-          & ./packaging/windows/build_release.ps1
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+
+      - name: Run quality gates, build EXE, Portable ZIP & installer
+        shell: pwsh
+        run: |
+          & ./packaging/windows/build_release.ps1 -RequireInstaller
 
       - name: Upload Windows release artifacts
         uses: actions/upload-artifact@v4
@@ -67,6 +72,10 @@ jobs:
             - **Follows Windows** — new installs start in Vietnamese on Vietnamese Windows, and in English everywhere else.
             - **Tray menu and notifications** use the language you choose.
 
+            ### Lighter
+            - **About a third smaller app, installer 6 times smaller** — the app is now about 640 KB and the installer about 450 KB (was 2.7 MB).
+            - **Runs on a fresh Windows** — the app no longer needs the Visual C++ runtime to be installed.
+
             ### Updating
             Download the new version and install it over the old one; your settings are kept. The app stays in Vietnamese after updating until you switch it.
 
@@ -78,6 +87,10 @@ jobs:
             - **Giao diện tiếng Anh** — toàn bộ app có tiếng Việt và tiếng Anh. Đổi bất cứ lúc nào ở Cài đặt → Hệ thống → Ngôn ngữ, mọi cửa sổ đổi theo ngay.
             - **Theo ngôn ngữ Windows** — máy cài mới dùng Windows tiếng Việt thì app hiện tiếng Việt, còn lại hiện tiếng Anh.
             - **Menu khay hệ thống và thông báo** cũng theo ngôn ngữ đã chọn.
+
+            ### Nhẹ hơn
+            - **App nhẹ hơn khoảng một phần ba, bộ cài nhẹ hơn 6 lần** — app còn khoảng 640 KB, bộ cài khoảng 450 KB (trước là 2,7 MB).
+            - **Chạy được trên Windows mới cài** — app không còn cần máy có sẵn Visual C++ runtime.
 
             ### Cập nhật từ bản cũ
             Tải bản mới rồi cài đè lên, cài đặt cũ được giữ nguyên. App vẫn là tiếng Việt cho đến khi bạn đổi.

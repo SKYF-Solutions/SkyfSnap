@@ -31,7 +31,7 @@
 - [x] **M7 (Windows) — Branding, Icon & Packaging:**
   - 4×4 MSAA Squircle icon (`assets/skyfSnap_icon.png`, multi-res `assets/skyfSnap.ico`, `packaging/macos/AppIcon.png`) embedded into `skyfSnap.exe`, Title Bars, Taskbar, Tray, and Installer.
   - Official metadata & copyright (`ProductName = SkyfSnap`, `CompanyName = @skyf.vn`, `Copyright © 2027 @skyf.vn`, `LICENSE`).
-  - Release artifacts: `SkyfSnap-v0.1.0-windows-x64.exe`, `skyfSnap-v0.1.0-windows-x64-portable.zip`, `SHA256SUMS.txt`, `skyfSnap.iss` (Inno Setup 6), `Install-skyfSnap.ps1` / `Uninstall-skyfSnap.ps1`, automated `.github/workflows/release.yml`.
+  - Release artifacts: `SkyfSnap-v0.1.0-windows-x64.exe`, `skyfSnap-v0.1.0-windows-x64-portable.zip`, `SHA256SUMS.txt`, `skyfSnap.nsi` (NSIS), `Install-skyfSnap.ps1` / `Uninstall-skyfSnap.ps1`, automated `.github/workflows/release.yml`.
 
 ---
 

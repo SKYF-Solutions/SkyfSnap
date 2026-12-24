@@ -47,7 +47,7 @@ SkyfSnap/
 │   └── skyfsnap/               # [Composition Root] DI wiring, build.rs icon embedding & entry point
 ├── assets/                     # Master 1024px squircle icon & multi-res Windows ICO
 ├── packaging/
-│   ├── windows/                # Inno Setup 6 (.iss), PowerShell Install/Uninstall, release packager
+│   ├── windows/                # NSIS (.nsi), PowerShell Install/Uninstall, release packager
 │   └── macos/                  # Info.plist, AppIcon.png, signing & notarization scripts
 └── .github/workflows/          # CI (fmt, clippy, test, build) & automated Release workflow
 ```

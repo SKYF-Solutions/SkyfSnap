@@ -10,8 +10,8 @@
 
 | Chỉ số | Mục tiêu v1.0 | Đạt được hiện tại | Trạng thái |
 | :--- | :--- | :--- | :--- |
-| **Dung lượng `skyfSnap.exe`** | < 5 MB | **`797.50 KB` (`0.779 MB`)** | ✅ Nhỏ hơn mục tiêu ~6.4x (0 MB FFmpeg, 0 WebView) |
-| **Bộ phân phối Portable ZIP (`dist\`)** | < 5 MB | **`414.24 KB` (`0.40 MB`)** | ✅ Nhẹ hơn ShareX ~460 lần |
+| **Dung lượng `skyfSnap.exe`** | < 5 MB | **`639 KB`** (v0.1.3) | ✅ |
+| **Bộ phân phối Portable ZIP (`dist\`)** | < 5 MB | **`381 KB`** (v0.1.3) | ✅ |
 | **RAM chạy nền — Private Memory** | — | **`1.94 MB`** | ✅ Siêu nhẹ |
 | **RAM chạy nền — Working Set** | < 8 MB | **`5.51 MB`** (`193` handles) | ✅ Đạt chuẩn |
 | **Single-instance IPC (`ss` / `--ping`)** | < 20 ms | **`4 ms`** | ✅ Tức thì |
@@ -34,7 +34,7 @@
 - [x] **M7 (Windows) — Đóng gói & Phân phối:**
   - `dist/skyfSnap-v0.1.0-windows-x64-portable.zip` (**`414.24 KB`**) kèm `skyfSnap.exe`, `Install-skyfSnap.ps1`, `Uninstall-skyfSnap.ps1`, `README.txt`.
   - `dist/SHA256SUMS.txt` (`40bdbf34e02fe5d1047524ddf067e3e306a3e4d9ab40d8f6677085381ca3227b`).
-  - `packaging/windows/skyfSnap.iss` (Inno Setup 6 per-user installer, tự đăng ký `ss` không cần Admin).
+  - `packaging/windows/skyfSnap.nsi` (NSIS, per-user, ~450 KB).
   - `packaging/windows/build_release.ps1` + tích hợp vào `.github/workflows/ci.yml`.
 
 ---
