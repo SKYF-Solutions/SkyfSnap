@@ -127,7 +127,9 @@ Cực quang, Hoàng hôn, Đại dương, Sương mai, Nửa đêm và Trong su�
 
 ---
 
-### Windows báo app là Trojan?
+### Phần mềm diệt virus báo app nguy hiểm?
+
+Khi quét file `.exe` v0.1.4 trên VirusTotal ngày 25/12/2026, 3/69 hãng có cảnh báo: Bkav Pro, SecureAge và Trapmine. Microsoft Defender không báo. Bọn mình cho rằng đây là nhận nhầm: app còn mới, chưa có chữ ký số, lại cần chụp màn hình và đăng ký phím tắt toàn hệ thống nên dễ bị nghi. Mã nguồn công khai, file do GitHub build từ chính mã nguồn đó, và bạn có thể đối chiếu bằng `SHA256SUMS.txt`. Nếu máy bạn chặn app và bạn chưa yên tâm, đừng tắt diệt virus: hãy chờ bản sau hoặc tự build từ mã nguồn.
 
 Microsoft Defender từng gắn nhãn `Trojan:Win32/Wacatac.B!ml` cho bản v0.1.3. Đuôi `!ml` nghĩa là máy học đoán, không phải trùng với virus nào đã biết, và app mới chưa ký số hay gặp chuyện này. Bạn có thể tự kiểm tra: mỗi bản đều do GitHub Actions build từ chính mã nguồn này, `SHA256SUMS.txt` ghi mã của từng file, và bạn quét được file trên [VirusTotal](https://www.virustotal.com). Nếu chưa yên tâm với file bị báo, hãy chờ bản được Defender chấp nhận hoặc tự build từ mã nguồn.
 

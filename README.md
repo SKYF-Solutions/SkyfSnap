@@ -127,7 +127,9 @@ Aurora, Sunset, Ocean, Mist, Midnight and Transparent. Off by default; press `G`
 
 ---
 
-### Windows says it is a Trojan?
+### Antivirus says it is dangerous?
+
+When the v0.1.4 `.exe` was scanned on VirusTotal on 25 December 2026, 3 of 69 engines flagged it: Bkav Pro, SecureAge and Trapmine. Microsoft Defender did not. We believe these are false positives: the app is new and unsigned, and it captures the screen and registers global hotkeys, which can look suspicious. The source is public, GitHub builds the files from it, and you can check them against `SHA256SUMS.txt`. If your antivirus blocks the app and you are not comfortable with that, do not turn the antivirus off: wait for a later version or build it from source.
 
 Microsoft Defender has flagged v0.1.3 as `Trojan:Win32/Wacatac.B!ml`. The `!ml` ending means a machine-learning guess, not a match with a known virus, and it is common for new unsigned apps. You can check for yourself: each release is built from this source code by GitHub Actions, `SHA256SUMS.txt` lists the exact files, and you can scan them on [VirusTotal](https://www.virustotal.com). If you would rather not trust a flagged file, wait for a version Defender accepts or build it from source.
 
