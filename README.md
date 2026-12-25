@@ -27,12 +27,12 @@
 
 | | **SkyfSnap (`ss`)** |
 | :--- | :--- |
-| **App** | ~640 KB, a single `.exe` with nothing else to install |
-| **Installer** | ~450 KB, no admin rights needed |
-| **Idle memory** | ~2 MB private, ~6.6 MB working set |
+| **App** | ~1.1 MB, a single `.exe` with nothing else to install |
+| **Download** | ~790 KB zip, no admin rights needed |
+| **Idle memory** | ~3.4 MB private (~2.2 MB with version notices off) |
 | **Video** | H.264 + system audio through Windows Media Foundation, no FFmpeg |
 | **Sharing** | Images and videos are copied automatically: press `Ctrl+V` in your chat app |
-| **Privacy** | Makes no network connections; OCR and redaction run on your computer |
+| **Privacy** | Screenshots never leave your computer; OCR and redaction run offline. The only network use is asking GitHub once a day for a new version, which you can turn off |
 | **License** | Free and open source (MIT) |
 
 
@@ -54,7 +54,7 @@
   - Floating Mini-Bar HUD excluded from recordings (`WDA_EXCLUDEFROMCAPTURE`).
 - **Everyday Power Utilities:**
   - **Pin to Screen + Ghost Click-Through Mode:** Always-on-top floating screenshots with wheel zoom, `Ctrl+wheel` opacity, and **`G`** for click-through Ghost mode (hold **`Alt`** to grab/un-ghost).
-  - **Offline Native OCR (`Windows.Media.Ocr`) + 1-Click `Auto redact`:** Automatically detects and blurs emails, phone numbers, IPv4 addresses, JWTs, API keys (`sk-`, `ghp_`, `AKIA`, `Bearer ...`), and 16-digit card numbers. Check the image before sending, as some text can be missed. OCR uses the languages installed in Windows, so add the Vietnamese language pack to read Vietnamese accurately.
+  - **Offline OCR, Vietnamese included + 1-Click `Auto redact`:** Automatically detects and blurs emails, phone numbers, IPv4 addresses, JWTs, API keys (`sk-`, `ghp_`, `AKIA`, `Bearer ...`), and 16-digit card numbers. Check the image before sending, as some text can be missed. Windows has no Vietnamese OCR, so the app brings its own small reader; other languages use the ones installed in Windows.
   - **Pure-Rust QR Scanner (`rqrr`)**, **Smart Scrolling Capture** (auto-ignores sticky top headers &amp; bottom footers), **Capture Log (`history.jsonl`; no viewer in the app yet)**, **Native Shell Drag &amp; Drop Toast**, and **External CLI Action Hook (`post_action_command`)**.
 
 ---
@@ -121,16 +121,22 @@ Aurora, Sunset, Ocean, Mist, Midnight and Transparent. Off by default; press `G`
 
 ## Quick Install (Windows 10/11)
 
-1. Download `skyfSnap-v0.1.3-windows-x64-portable.zip` (or `skyfSnap-v0.1.3-windows-x64-setup.exe`) from **Releases**.
+1. Download `skyfSnap-v0.1.4-windows-x64-portable.zip` from [**Releases**](https://github.com/SKYF-Solutions/SkyfSnap/releases/latest). v0.1.4 has no `setup.exe`, because Microsoft Defender still flags the installer by mistake; updating with the zip works over any earlier version.
 2. Extract and right-click **`Install-skyfSnap.ps1` → Run with PowerShell** (per-user, no Admin required; registers `ss` alias &amp; login startup) — or launch `skyfSnap.exe` directly in Portable mode.
 3. Press **`PrintScreen`** and snap away!
+
+---
+
+### Windows says it is a Trojan?
+
+Microsoft Defender has flagged v0.1.3 as `Trojan:Win32/Wacatac.B!ml`. The `!ml` ending means a machine-learning guess, not a match with a known virus, and it is common for new unsigned apps. You can check for yourself: each release is built from this source code by GitHub Actions, `SHA256SUMS.txt` lists the exact files, and you can scan them on [VirusTotal](https://www.virustotal.com). If you would rather not trust a flagged file, wait for a version Defender accepts or build it from source.
 
 ---
 
 ## Build &amp; Test from Source
 
 ```powershell
-# Format check, strict clippy (-D warnings), and full 93-test suite (incl. 100x leak & 4K stress tests)
+# Format check, strict clippy (-D warnings), and full 134-test suite (incl. 100x leak & 4K stress tests)
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
@@ -152,5 +158,5 @@ cargo test --workspace
 ---
 
 <p align="center">
-  <strong>Copyright © 2027 <a href="https://skyf.vn">@skyf.vn</a></strong> &bull; Licensed under the <a href="LICENSE">MIT License</a>
+  <strong>Copyright © 2027 <a href="https://skyf.vn">@skyf.vn</a></strong> &bull; Licensed under the <a href="LICENSE">MIT License</a>. Vietnamese text model from <a href="https://github.com/tesseract-ocr/tessdata_fast">Tesseract</a>, <a href="crates/skyfsnap-ocr/model/LICENSE">Apache 2.0</a>
 </p>

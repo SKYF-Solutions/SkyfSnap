@@ -18,6 +18,12 @@ if (-not (Test-Path $sourceExe)) {
 
 $installDir = Join-Path $env:LOCALAPPDATA "skyfSnap"
 $targetExe = Join-Path $installDir "skyfSnap.exe"
+$runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+
+# An update keeps the current start-with-Windows choice.
+if ((Test-Path $targetExe) -and -not (Get-ItemProperty -Path $runKey -Name "skyfSnap" -ErrorAction SilentlyContinue)) {
+    $NoAutoStart = $true
+}
 
 # Stop any running skyfSnap instance cleanly before replacing the binary
 if (Test-Path $targetExe) {
@@ -33,7 +39,6 @@ Copy-Item -Path $sourceExe -Destination $targetExe -Force
 
 # Configure Windows login auto-start unless opted out
 if (-not $NoAutoStart) {
-    $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
     New-ItemProperty -Path $runKey -Name "skyfSnap" -Value "`"$targetExe`" --background" -PropertyType String -Force | Out-Null
 }
 

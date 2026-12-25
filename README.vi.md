@@ -27,12 +27,12 @@
 
 | | **SkyfSnap (`ss`)** |
 | :--- | :--- |
-| **App** | ~640 KB, một file `.exe` duy nhất, không cần cài thêm gì |
-| **Bộ cài** | ~450 KB, không cần quyền Admin |
-| **RAM chạy nền** | ~2 MB riêng, ~6,6 MB working set |
+| **App** | ~1,1 MB, một file `.exe` duy nhất, không cần cài thêm gì |
+| **File tải** | zip ~790 KB, không cần quyền Admin |
+| **RAM chạy nền** | ~3,4 MB riêng (~2,2 MB khi tắt báo bản mới) |
 | **Quay video** | H.264 + âm thanh máy tính bằng Windows Media Foundation, không cần FFmpeg |
 | **Gửi nhanh** | Ảnh và video tự sao chép: bấm `Ctrl+V` trong Zalo, Discord, Slack |
-| **Riêng tư** | Không kết nối mạng; đọc chữ và che thông tin đều chạy trên máy bạn |
+| **Riêng tư** | Ảnh chụp không rời khỏi máy bạn; đọc chữ và che thông tin đều chạy offline. App chỉ dùng mạng để hỏi GitHub mỗi ngày một lần xem có bản mới không, tắt được trong Cài đặt |
 | **Giấy phép** | Miễn phí, mã nguồn mở (MIT) |
 
 
@@ -54,7 +54,7 @@
   - Thanh HUD nổi tự ẩn khỏi video (`WDA_EXCLUDEFROMCAPTURE`).
 - **Vũ khí tiện ích hàng ngày:**
   - **Pin to Screen + Ghost Click-Through Mode:** Ghim ảnh nổi Always-on-Top, lăn chuột Zoom, `Ctrl+Lăn` chỉnh độ mờ, phím **`G`** bật bấm xuyên chuột xuống IDE/Browser (giữ **`Alt`** để tóm lại).
-  - **Offline OCR tiếng Việt (`Windows.Media.Ocr`) + 1-Click `Che tự động`:** Tự động tìm và làm mờ Email, SĐT, IPv4, JWT, API Key (`sk-`, `ghp_`, `AKIA`, `Bearer ...`), số thẻ 16 số. Hãy xem lại ảnh trước khi gửi vì có thể sót. OCR dùng các ngôn ngữ đã cài trong Windows, nên cần gói tiếng Việt để đọc dấu chính xác.
+  - **Đọc chữ offline, có tiếng Việt + 1-Click `Che tự động`:** Tự động tìm và làm mờ Email, SĐT, IPv4, JWT, API Key (`sk-`, `ghp_`, `AKIA`, `Bearer ...`), số thẻ 16 số. Hãy xem lại ảnh trước khi gửi vì có thể sót. Windows không có OCR tiếng Việt nên app mang theo bộ đọc nhỏ của riêng mình; các tiếng khác dùng ngôn ngữ đã cài trong Windows.
   - **Pure-Rust QR Scanner**, **Scrolling Capture** (tự cuộn &amp; tự loại header/footer dính), **Nhật ký chụp (`history.jsonl`, chưa có màn hình xem lại)**, **Shell Drag &amp; Drop Toast**, và **External CLI Action Hook (`post_action_command`)**.
 
 ---
@@ -121,16 +121,22 @@ Cực quang, Hoàng hôn, Đại dương, Sương mai, Nửa đêm và Trong su�
 
 ## Cài đặt nhanh (Windows 10/11)
 
-1. Tải `skyfSnap-v0.1.3-windows-x64-portable.zip` (hoặc `skyfSnap-v0.1.3-windows-x64-setup.exe`) từ mục **Releases**.
+1. Tải `skyfSnap-v0.1.4-windows-x64-portable.zip` từ mục [**Releases**](https://github.com/SKYF-Solutions/SkyfSnap/releases/latest). Bản v0.1.4 chưa có `setup.exe` vì Microsoft Defender còn báo nhầm bộ cài; dùng bản zip cập nhật đè lên bản cũ nào cũng được.
 2. Giải nén và chuột phải **`Install-skyfSnap.ps1` → Run with PowerShell** (không cần quyền Admin; tự đăng ký alias `ss`, tự khởi động cùng Windows) — hoặc chạy thẳng `skyfSnap.exe` ở chế độ Portable.
 3. Bấm **`PrintScreen`** để bắt đầu!
+
+---
+
+### Windows báo app là Trojan?
+
+Microsoft Defender từng gắn nhãn `Trojan:Win32/Wacatac.B!ml` cho bản v0.1.3. Đuôi `!ml` nghĩa là máy học đoán, không phải trùng với virus nào đã biết, và app mới chưa ký số hay gặp chuyện này. Bạn có thể tự kiểm tra: mỗi bản đều do GitHub Actions build từ chính mã nguồn này, `SHA256SUMS.txt` ghi mã của từng file, và bạn quét được file trên [VirusTotal](https://www.virustotal.com). Nếu chưa yên tâm với file bị báo, hãy chờ bản được Defender chấp nhận hoặc tự build từ mã nguồn.
 
 ---
 
 ## Build &amp; Kiểm thử từ mã nguồn
 
 ```powershell
-# Kiểm tra format, strict clippy và chạy toàn bộ 93 tests (gồm 100x leak test & 4K stress test)
+# Kiểm tra format, strict clippy và chạy toàn bộ 134 tests (gồm 100x leak test & 4K stress test)
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace

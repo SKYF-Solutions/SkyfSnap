@@ -140,6 +140,8 @@ pub struct AppSettings {
     pub open_editor_after_capture: bool,
     pub show_preview_toast: bool,
     pub launch_at_login: bool,
+    /// Ask GitHub once a day whether a newer version exists.
+    pub check_updates: bool,
     pub theme: AppTheme,
     pub language: LanguageChoice,
     pub beautifier: BeautifierConfig,
@@ -169,6 +171,7 @@ impl Default for AppSettings {
             open_editor_after_capture: true,
             show_preview_toast: false,
             launch_at_login: false,
+            check_updates: true,
             theme: AppTheme::Light,
             language: LanguageChoice::Auto,
             beautifier: BeautifierConfig::default(),

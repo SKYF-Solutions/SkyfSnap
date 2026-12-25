@@ -1,0 +1,18 @@
+[package]
+name = "rqrr"
+version = "0.11.0"
+edition = "2021"
+license = "(MIT OR Apache-2.0) AND ISC"
+description = "rqrr 0.11.0 without the assertions that a picture resembling a QR code could trip"
+repository = "https://github.com/WanzenBug/rqrr"
+publish = false
+
+[lib]
+doctest = false
+
+[features]
+img = []
+
+[dependencies]
+g2p = "1.0"
+lru = "0.18"

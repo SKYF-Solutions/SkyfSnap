@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v0.1.3)'
+        description: 'Release tag (e.g. v0.1.4)'
         required: true
-        default: 'v0.1.3'
+        default: 'v0.1.4'
 
 permissions:
   contents: write
@@ -19,7 +19,7 @@ env:
 
 jobs:
   build-windows:
-    name: Build Windows x64 Release & Installer
+    name: Build Windows x64 Release
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,15 +29,22 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Install NSIS
+      - name: Run quality gates, build EXE, & Portable ZIP
         shell: pwsh
         run: |
-          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          # No installer for now: Defender mistakes it for malware (Wacatac.B!ml).
+          & ./packaging/windows/build_release.ps1 -NoInstaller
 
-      - name: Run quality gates, build EXE, Portable ZIP & installer
+      # Stops a release that Microsoft Defender would take away from its users.
+      - name: Scan with Microsoft Defender
         shell: pwsh
         run: |
-          & ./packaging/windows/build_release.ps1 -RequireInstaller
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $mp -SignatureUpdate | Out-Host
+          & $mp -Scan -ScanType 3 -File (Resolve-Path dist).Path -DisableRemediation | Tee-Object -Variable report | Out-Host
+          if ("$report" -match 'Threat\s+:|found [1-9]\d* threats') { throw "Microsoft Defender flagged the release" }
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning::The Defender scan did not complete (exit code $LASTEXITCODE)" }
+          exit 0
 
       - name: Upload Windows release artifacts
         uses: actions/upload-artifact@v4
@@ -60,6 +67,8 @@ jobs:
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
           name: "SkyfSnap ${{ inputs.tag || github.ref_name }} (Windows x64)"
+          # Published by hand once the built files have been scanned.
+          draft: true
           generate_release_notes: true
           body: |
             ## SkyfSnap (`ss`) — Ultra-Fast Screenshot & Screen Recorder
@@ -67,45 +76,46 @@ jobs:
 
             **English** · Tiếng Việt ở bên dưới
 
-            ### What's new in v0.1.3
-            - **English interface** — the whole app is now available in English and Vietnamese. Switch any time in Settings → System → Language; every window changes immediately.
-            - **Follows Windows** — new installs start in Vietnamese on Vietnamese Windows, and in English everywhere else.
-            - **Tray menu and notifications** use the language you choose.
+            ### What's new in v0.1.4
+            - **Reads Vietnamese** — Windows has no Vietnamese OCR, so accents came out wrong whatever fonts or language packs were installed. The app now has its own Vietnamese reader, fully offline.
+            - **OCR works without a Windows language pack**, and on a single short line, where Windows often found nothing.
+            - **New version notices** — the app asks GitHub once a day and shows a button to the download page. You can turn this off in Settings → System. It never downloads or installs anything by itself.
 
             ### Fixes
-            - The recording bar no longer cuts off the video size.
+            - The app could close without a message when the area selected for OCR contained shapes resembling a QR code.
+            - The app stays in the tray whatever happens in the capture screen.
+            - Larger QR codes are read more reliably.
 
-            ### Lighter
-            - **About a third smaller app, installer 6 times smaller** — the app is now about 640 KB and the installer about 450 KB (was 2.7 MB).
-            - **Runs on a fresh Windows** — the app no longer needs the Visual C++ runtime to be installed.
+            ### Size
+            - The Vietnamese reader adds about 0.5 MB. Idle memory grows by about 1.4 MB when version notices are on.
 
             ### Updating
-            Download the new version and install it over the old one; your settings are kept. The app stays in Vietnamese after updating until you switch it.
+            There is no `setup.exe` this time: Microsoft Defender mistakes the installer for malware, and we are not asking you to ignore it. Extract the portable zip, right-click `Install-skyfSnap.ps1` and choose **Run with PowerShell**. It replaces any earlier version and keeps your settings.
 
             ---
 
             **Tiếng Việt**
 
-            ### Có gì mới trong v0.1.3
-            - **Giao diện tiếng Anh** — toàn bộ app có tiếng Việt và tiếng Anh. Đổi bất cứ lúc nào ở Cài đặt → Hệ thống → Ngôn ngữ, mọi cửa sổ đổi theo ngay.
-            - **Theo ngôn ngữ Windows** — máy cài mới dùng Windows tiếng Việt thì app hiện tiếng Việt, còn lại hiện tiếng Anh.
-            - **Menu khay hệ thống và thông báo** cũng theo ngôn ngữ đã chọn.
+            ### Có gì mới trong v0.1.4
+            - **Đọc được tiếng Việt có dấu** — Windows không có OCR tiếng Việt nên trước đây dấu bị sai, dù máy cài bao nhiêu font hay gói ngôn ngữ. App giờ có bộ đọc tiếng Việt riêng, chạy hoàn toàn offline.
+            - **OCR chạy được cả khi Windows chưa có gói ngôn ngữ nào**, và đọc được vùng chỉ có một dòng chữ ngắn.
+            - **Báo khi có bản mới** — app hỏi GitHub mỗi ngày một lần và hiện nút mở trang tải. Tắt được ở Cài đặt → Hệ thống. App không tự tải hay tự cài gì cả.
 
             ### Sửa lỗi
-            - Thanh điều khiển khi quay video không còn bị cắt mất kích thước.
+            - App có thể tự tắt không báo gì khi vùng chọn để OCR có hình giống mã QR.
+            - App luôn ở lại khay hệ thống, dù màn hình chụp gặp chuyện gì.
+            - Đọc mã QR lớn ổn định hơn.
 
-            ### Nhẹ hơn
-            - **App nhẹ hơn khoảng một phần ba, bộ cài nhẹ hơn 6 lần** — app còn khoảng 640 KB, bộ cài khoảng 450 KB (trước là 2,7 MB).
-            - **Chạy được trên Windows mới cài** — app không còn cần máy có sẵn Visual C++ runtime.
+            ### Dung lượng
+            - Bộ đọc tiếng Việt làm app nặng thêm khoảng 0,5 MB. RAM chạy nền tăng khoảng 1,4 MB khi bật báo bản mới.
 
             ### Cập nhật từ bản cũ
-            Tải bản mới rồi cài đè lên, cài đặt cũ được giữ nguyên. App vẫn là tiếng Việt cho đến khi bạn đổi.
+            Lần này chưa có `setup.exe`: Microsoft Defender nhận nhầm bộ cài là mã độc, và mình không muốn bảo bạn bỏ qua cảnh báo. Giải nén bản zip, chuột phải `Install-skyfSnap.ps1` rồi chọn **Run with PowerShell**. Bản mới sẽ thay bản cũ và giữ nguyên cài đặt.
 
             ---
 
             ### Downloads · Tải về
-            - **Windows Installer (`*-setup.exe`)**: One-click install, no admin rights needed; registers the `ss` alias and starts with Windows. / Cài 1-click không cần quyền Admin, tự đăng ký alias `ss` & khởi động cùng Windows.
-            - **Windows Portable (`*-portable.zip`)**: Runs without installing, or run `Install-skyfSnap.ps1`. / Chạy thẳng không cần cài hoặc chạy `Install-skyfSnap.ps1`.
+            - **Windows Portable (`*-portable.zip`)**: Run `skyfSnap.exe` directly, or `Install-skyfSnap.ps1` to install. / Chạy thẳng `skyfSnap.exe`, hoặc chạy `Install-skyfSnap.ps1` để cài.
             - **Standalone EXE (`SkyfSnap-*-windows-x64.exe`)**: A single `.exe` file, ready to run. / 1 file `.exe` duy nhất chạy ngay.
           files: |
             release-assets/*

@@ -2,7 +2,7 @@
 
 > **Language:** **English** | [Tiếng Việt](../PROGRESS_STATUS.md)  
 > **Last Updated:** 2026-12-23  
-> **Current Version:** `v0.1.3` — **Windows x64 complete from M0 → M7 (Release-ready!)**; macOS native bridge & Apple Developer signing/notarization up next.
+> **Current Version:** `v0.1.4` — **Windows x64 complete from M0 → M7 (Release-ready!)**; macOS native bridge & Apple Developer signing/notarization up next.
 
 ---
 

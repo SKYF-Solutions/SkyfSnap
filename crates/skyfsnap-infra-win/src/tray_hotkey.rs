@@ -30,7 +30,7 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CallNextHookEx, CreateIconIndirect, CreatePopupMenu, CreateWindowExW,
     DefWindowProcW, DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, FindWindowW,
-    GetCursorPos, GetMessageW, PostMessageW, PostQuitMessage, RegisterClassW,
+    GetCursorPos, GetMessageW, IsWindow, PostMessageW, PostQuitMessage, RegisterClassW,
     RegisterWindowMessageW, SendMessageTimeoutW, SetForegroundWindow, SetWindowsHookExW,
     ShowWindow, TrackPopupMenu, TranslateMessage, UnhookWindowsHookEx, UnregisterClassW, HHOOK,
     HICON, HMENU, ICONINFO, KBDLLHOOKSTRUCT, MF_SEPARATOR, MF_STRING, MSG, SMTO_NORMAL, SW_HIDE,
@@ -57,6 +57,7 @@ const MENU_OCR_REGION: usize = 1005;
 const MENU_CAPTURE_SCROLL: usize = 1009;
 const MENU_SETTINGS: usize = 1006;
 const MENU_QUIT: usize = 1007;
+const MENU_UPDATE: usize = 1010;
 
 struct EventLoopState<'a> {
     taskbar_created_msg: u32,
@@ -305,9 +306,17 @@ impl TrayHostPort for Win32TrayHost {
         let mut msg = MSG::default();
         // SAFETY: Standard Win32 message loop for the current thread.
         unsafe {
-            while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-                let _ = TranslateMessage(&msg);
-                DispatchMessageW(&msg);
+            // The capture screen runs its own loop on this thread and also ends it with `WM_QUIT`.
+            // Only the end of the tray window may end the app.
+            while IsWindow(hwnd).as_bool() {
+                match GetMessageW(&mut msg, None, 0, 0).0 {
+                    0 => {}
+                    -1 => break,
+                    _ => {
+                        let _ = TranslateMessage(&msg);
+                        DispatchMessageW(&msg);
+                    }
+                }
             }
         }
 
@@ -372,6 +381,7 @@ unsafe extern "system" fn window_proc(
                     MENU_OCR_REGION => Some(AppAction::OcrRegion),
                     MENU_CAPTURE_SCROLL => Some(AppAction::CaptureScrolling),
                     MENU_SETTINGS => Some(AppAction::OpenSettings),
+                    MENU_UPDATE => Some(AppAction::CheckUpdates),
                     MENU_QUIT => Some(AppAction::Quit),
                     _ => None,
                 };
@@ -469,6 +479,11 @@ fn show_tray_context_menu(hwnd: HWND) {
             ),
         );
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+        let update = match crate::update_check::known_update() {
+            Some(v) => tf!("Tải bản mới {v}", "Get version {v}"),
+            None => tr("Kiểm tra bản mới", "Check for updates").to_string(),
+        };
+        append_menu_item(menu, MENU_UPDATE, &update);
         append_menu_item(menu, MENU_SETTINGS, tr("Cài đặt...", "Settings..."));
         append_menu_item(menu, MENU_QUIT, tr("Thoát SkyfSnap", "Quit SkyfSnap"));
 

@@ -91,7 +91,7 @@ const VIDEO_TOGGLES: [ControlHit; 3] = [
     ControlHit::ToggleCopyVideoFile,
 ];
 /// Every switch in the window; the index is its animation slot.
-const TOGGLES: [ControlHit; 10] = [
+const TOGGLES: [ControlHit; 11] = [
     ControlHit::ToggleOpenEditor,
     ControlHit::ToggleAutoCopy,
     ControlHit::ToggleInstantRelease,
@@ -102,6 +102,7 @@ const TOGGLES: [ControlHit; 10] = [
     ControlHit::ToggleCopyVideoFile,
     ControlHit::ToggleBeautifier,
     ControlHit::ToggleLaunchAtLogin,
+    ControlHit::ToggleCheckUpdates,
 ];
 const FORMATS: [(ImageFormat, &str); 3] = [
     (ImageFormat::Png, "PNG"),
@@ -124,6 +125,7 @@ fn toggle_on(s: &AppSettings, hit: ControlHit) -> bool {
         ControlHit::ToggleCopyVideoFile => s.recording.auto_copy_file_to_clipboard,
         ControlHit::ToggleBeautifier => s.beautifier.enabled,
         ControlHit::ToggleLaunchAtLogin => s.launch_at_login,
+        ControlHit::ToggleCheckUpdates => s.check_updates,
         _ => false,
     }
 }
@@ -231,15 +233,16 @@ pub(crate) fn layout(page: Page, cw: f32, ch: f32) -> Vec<(D2D_RECT_F, ControlHi
         Page::System => {
             let at = |i| row(cw, BODY_TOP, SYSTEM_ROW_H, i);
             out.push((at(0), ControlHit::ToggleLaunchAtLogin));
-            for (seg, theme) in segments(at(1), 2, 72.0).zip(THEMES) {
+            out.push((at(1), ControlHit::ToggleCheckUpdates));
+            for (seg, theme) in segments(at(2), 2, 72.0).zip(THEMES) {
                 out.push((seg, ControlHit::Theme(theme)));
             }
-            for (seg, language) in segments(at(2), 2, 88.0).zip(LANGUAGES) {
+            for (seg, language) in segments(at(3), 2, 88.0).zip(LANGUAGES) {
                 out.push((seg, ControlHit::Language(language)));
             }
-            out.extend(segments(at(3), 1, 96.0).map(|s| (s, ControlHit::OpenSaveFolder)));
+            out.extend(segments(at(4), 1, 96.0).map(|s| (s, ControlHit::OpenSaveFolder)));
             out.extend(
-                segments(at(4), 2, 88.0)
+                segments(at(5), 2, 88.0)
                     .zip([ControlHit::RegisterAlias, ControlHit::UnregisterAlias]),
             );
         }
@@ -1459,7 +1462,7 @@ impl Cx<'_> {
                 "How SkyfSnap runs on your computer.",
             ),
         );
-        self.card(BODY_TOP, SYSTEM_ROW_H, 5);
+        self.card(BODY_TOP, SYSTEM_ROW_H, 6);
         let at = |i| row(self.state.client_w, BODY_TOP, SYSTEM_ROW_H, i);
         self.toggle_row(
             ControlHit::ToggleLaunchAtLogin,
@@ -1470,8 +1473,17 @@ impl Cx<'_> {
                 "Runs in the system tray, PrintScreen is always ready",
             ),
         );
+        self.toggle_row(
+            ControlHit::ToggleCheckUpdates,
+            "\u{E895}",
+            tr("Báo khi có bản mới", "Tell me about new versions"),
+            tr(
+                "Mỗi ngày hỏi GitHub một lần, không gửi dữ liệu của bạn",
+                "Asks GitHub once a day, sends none of your data",
+            ),
+        );
         self.row_text(
-            at(1),
+            at(2),
             "\u{E706}",
             tr("Giao diện", "Theme"),
             tr(
@@ -1489,7 +1501,7 @@ impl Cx<'_> {
         }));
         // Named in their own language so either reader can find the way back.
         self.row_text(
-            at(2),
+            at(3),
             "\u{E774}",
             tr("Ngôn ngữ", "Language"),
             tr(
@@ -1508,7 +1520,7 @@ impl Cx<'_> {
             (ControlHit::Language(l), name, active)
         }));
         self.row_text(
-            at(3),
+            at(4),
             "\u{E8B7}",
             tr("Thư mục lưu", "Save folder"),
             &self.state.settings.save_dir.display().to_string(),
@@ -1516,7 +1528,7 @@ impl Cx<'_> {
         );
         self.button(ControlHit::OpenSaveFolder, tr("Mở thư mục", "Open folder"));
         self.row_text(
-            at(4),
+            at(5),
             "\u{E756}",
             tr("Lệnh ss", "The ss command"),
             tr(

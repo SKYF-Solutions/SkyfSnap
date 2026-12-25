@@ -77,6 +77,7 @@ impl IniConfigRepository {
             settings.show_preview_toast
         ));
         out.push_str(&format!("launch_at_login={}\n", settings.launch_at_login));
+        out.push_str(&format!("check_updates={}\n", settings.check_updates));
         out.push_str(&format!("theme={}\n", settings.theme.as_str()));
         out.push_str(&format!("language={}\n", settings.language.as_str()));
         out.push_str(&format!(
@@ -203,6 +204,11 @@ impl IniConfigRepository {
                 "launch_at_login" => {
                     if let Some(b) = parse_bool(v) {
                         settings.launch_at_login = b;
+                    }
+                }
+                "check_updates" => {
+                    if let Some(b) = parse_bool(v) {
+                        settings.check_updates = b;
                     }
                 }
                 "language" => {

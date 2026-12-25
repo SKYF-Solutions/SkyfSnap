@@ -4,15 +4,17 @@ members = [
     "crates/skyfsnap-domain",
     "crates/skyfsnap-application",
     "crates/skyfsnap-adapters",
+    "crates/skyfsnap-ocr",
     "crates/skyfsnap-infra-win",
     "crates/skyfsnap-infra-mac",
     "crates/skyfsnap-testkit",
     "apps/skyfsnap",
     "vendor/g2p",
+    "vendor/rqrr",
 ]
 
 [workspace.package]
-version = "0.1.3"
+version = "0.1.4"
 edition = "2021"
 license = "MIT"
 authors = ["@skyf.vn"]
@@ -35,3 +37,12 @@ strip = true
 # rqrr's field arithmetic without its 128 KB of lookup tables.
 [patch.crates-io]
 g2p = { path = "vendor/g2p" }
+# rqrr aborts the app on some pictures that merely resemble a QR code.
+rqrr = { path = "vendor/rqrr" }
+
+# Text recognition is the one place where speed matters more than size.
+[profile.release.package.skyfsnap-ocr]
+opt-level = 3
+
+[profile.dev.package.skyfsnap-ocr]
+opt-level = 3

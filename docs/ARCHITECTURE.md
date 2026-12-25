@@ -152,7 +152,7 @@ d:\AI\skyfSnap\
 │   │       ├── overlay_d2d.rs              # Borderless Overlay + Direct2D + DirectComposition
 │   │       ├── pin_window.rs               # Always-on-Top Layered/D2D Pin Window
 │   │       ├── toast_window.rs             # Floating Preview Toast hỗ trợ Ole DoDragDrop
-│   │       ├── ocr_winrt.rs                # Windows.Media.Ocr (Offline, hỗ trợ tiếng Việt)
+│   │       ├── ocr_winrt.rs                # Windows.Media.Ocr + skyfsnap-ocr cho tiếng Việt (Offline)
 │   │       └── recorder_mf.rs              # Media Foundation H.264/HEVC + WASAPI Loopback/Mic
 │   │
 │   ├── skyfsnap-infra-mac\                 # [LAYER 4 - macOS] Native AppKit/SCK/Metal/VideoToolbox/Vision

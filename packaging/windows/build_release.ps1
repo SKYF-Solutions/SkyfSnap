@@ -5,7 +5,8 @@
 
 param(
     [switch]$SkipChecks,
-    [switch]$RequireInstaller
+    [switch]$RequireInstaller,
+    [switch]$NoInstaller
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,7 +14,7 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Push-Location $repoRoot
 
 try {
-    $version = "0.1.3"
+    $version = "0.1.4"
     $exePath = Join-Path $repoRoot "target\x86_64-pc-windows-msvc\release\skyfSnap.exe"
     # packaging/windows/size.toml relies on unstable flags whose spelling follows this version.
     $toolchain = "1.95.0"
@@ -29,7 +30,8 @@ try {
     }
 
     Write-Host "[2/4] Building optimized release binary..." -ForegroundColor Cyan
-    if (Test-Path $exePath) {
+    # Only a copy started from the build folder locks the file; leave an installed one running.
+    if (Get-Process skyfSnap -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exePath }) {
         & $exePath --quit 2>$null
         Start-Sleep -Milliseconds 300
     }
@@ -42,8 +44,8 @@ try {
     if ($buildExit -ne 0) { throw "cargo build --release failed" }
 
     $exeItem = Get-Item $exePath
-    if ($exeItem.Length -gt 750KB) {
-        throw "Release binary exceeded 750 KB budget: $($exeItem.Length) bytes"
+    if ($exeItem.Length -gt 1200KB) {
+        throw "Release binary exceeded 1200 KB budget: $($exeItem.Length) bytes"
     }
 
     Write-Host "[3/4] Assembling Portable ZIP distribution in dist\..." -ForegroundColor Cyan
@@ -97,7 +99,9 @@ Copyright (c) 2027 @skyf.vn — https://skyf.vn
         $candidate = Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe"
         if (Test-Path $candidate) { $makensis = $candidate }
     }
-    if ($makensis) {
+    if ($NoInstaller) {
+        Write-Host "      Skipping the installer as asked." -ForegroundColor Yellow
+    } elseif ($makensis) {
         $setupPath = Join-Path $distDir "skyfSnap-v$version-windows-x64-setup.exe"
         & $makensis /V2 /INPUTCHARSET UTF8 "/DVERSION=$version" "/DEXE=$exePath" "/DOUTFILE=$setupPath" (Join-Path $PSScriptRoot "skyfSnap.nsi")
         if ($LASTEXITCODE -ne 0) { throw "makensis failed with exit code $LASTEXITCODE" }

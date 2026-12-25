@@ -15,6 +15,7 @@ pub enum AppAction {
     Quit = 9,
     CaptureLastRegion = 10,
     CaptureScrolling = 11,
+    CheckUpdates = 12,
 }
 
 impl AppAction {
@@ -31,6 +32,7 @@ impl AppAction {
             9 => Some(Self::Quit),
             10 => Some(Self::CaptureLastRegion),
             11 => Some(Self::CaptureScrolling),
+            12 => Some(Self::CheckUpdates),
             _ => None,
         }
     }
@@ -48,6 +50,7 @@ impl AppAction {
             Self::Quit => "Quit skyfSnap",
             Self::CaptureLastRegion => "Capture Last Region",
             Self::CaptureScrolling => "Scrolling Capture",
+            Self::CheckUpdates => "Check for updates",
         }
     }
 }
@@ -75,12 +78,12 @@ mod tests {
 
     #[test]
     fn action_roundtrip_all_variants() {
-        for code in 1..=11 {
+        for code in 1..=12 {
             let action = AppAction::from_u32(code).expect("valid code");
             assert_eq!(action as u32, code);
             assert!(!action.label().is_empty());
         }
         assert_eq!(AppAction::from_u32(0), None);
-        assert_eq!(AppAction::from_u32(12), None);
+        assert_eq!(AppAction::from_u32(13), None);
     }
 }

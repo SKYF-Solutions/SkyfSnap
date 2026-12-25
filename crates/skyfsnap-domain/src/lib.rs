@@ -16,6 +16,7 @@ pub mod image;
 pub mod pii;
 pub mod pin;
 pub mod recording;
+pub mod release;
 pub mod settings;
 
 pub const APP_NAME: &str = "SkyfSnap";

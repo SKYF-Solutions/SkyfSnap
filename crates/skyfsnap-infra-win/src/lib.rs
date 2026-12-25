@@ -38,6 +38,8 @@ pub mod toast_window;
 #[cfg(windows)]
 pub mod tray_hotkey;
 #[cfg(windows)]
+pub mod update_check;
+#[cfg(windows)]
 pub mod window_detect;
 
 #[cfg(windows)]

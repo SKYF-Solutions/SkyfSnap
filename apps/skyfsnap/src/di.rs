@@ -229,6 +229,8 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
         }
     };
 
+    watch_for_updates(Arc::clone(&live_settings));
+
     let busy = AtomicBool::new(false);
     bootstrap.execute_with_dispatcher(command, &mut |action, _boot_settings| {
         if action == AppAction::OpenSettings {
@@ -293,6 +295,11 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
                     on_trigger_action,
                 },
             );
+            return;
+        }
+
+        if action == AppAction::CheckUpdates {
+            check_updates_now();
             return;
         }
 
@@ -432,6 +439,62 @@ pub fn run(command: LaunchCommand) -> AppResult<BootstrapOutcome> {
         }
         busy.store(false, Ordering::SeqCst);
     })
+}
+
+/// Look for a newer version shortly after start and then once a day, and announce each one once.
+#[cfg(windows)]
+fn watch_for_updates(settings: Arc<RwLock<AppSettings>>) {
+    use skyfsnap_application::ports::system::MemoryTrimmerPort;
+    use skyfsnap_infra_win::memory::Win32MemoryTrimmer;
+    use skyfsnap_infra_win::toast_window::show_update_toast;
+    use skyfsnap_infra_win::update_check::check_for_update;
+    use std::time::Duration;
+
+    let _ = std::thread::Builder::new()
+        .name("skyfsnap-updates".to_string())
+        .spawn(move || {
+            let mut announced = None;
+            // Stay out of the way while Windows is starting.
+            std::thread::sleep(Duration::from_secs(60));
+            loop {
+                if settings.read().is_ok_and(|s| s.check_updates) {
+                    // Being offline is normal: try again tomorrow.
+                    let newer = check_for_update().unwrap_or_default();
+                    Win32MemoryTrimmer::new().trim_working_set();
+                    if let Some(version) = newer.filter(|v| announced != Some(*v)) {
+                        announced = Some(version);
+                        show_update_toast(version);
+                    }
+                }
+                std::thread::sleep(Duration::from_secs(24 * 60 * 60));
+            }
+        });
+}
+
+/// The tray menu command: open the download page of a known update, or look for one now.
+#[cfg(windows)]
+fn check_updates_now() {
+    use skyfsnap_domain::release::Version;
+    use skyfsnap_infra_win::toast_window::{show_status_toast, show_update_toast};
+    use skyfsnap_infra_win::update_check::{check_for_update, known_update, open_web_page};
+
+    if let Some(version) = known_update() {
+        open_web_page(&version.page());
+        return;
+    }
+    let _ = std::thread::Builder::new().spawn(|| match check_for_update() {
+        Ok(Some(version)) => show_update_toast(version),
+        Ok(None) => show_status_toast(
+            tr("Bạn đang dùng bản mới nhất", "You have the latest version"),
+            &format!("SkyfSnap {}", Version::current()),
+            None,
+        ),
+        Err(e) => show_status_toast(
+            tr("Không kiểm tra được bản mới", "Couldn't check for updates"),
+            &e.to_string(),
+            None,
+        ),
+    });
 }
 
 #[cfg(windows)]

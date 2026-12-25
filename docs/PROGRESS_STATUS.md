@@ -2,7 +2,7 @@
 
 > **Ngôn ngữ / Language:** **Tiếng Việt** | [English](en/PROGRESS_STATUS.md)  
 > **Cập nhật lần cuối:** 2026-12-23 (GMT+7)  
-> **Phiên bản hiện tại:** `v0.1.3` — **Windows x64 hoàn tất 100% từ M0 → M7 (Ready to distribute!)**; còn lại **macOS Native Bridge & Apple Signing/Notarization**.
+> **Phiên bản hiện tại:** `v0.1.4` — **Windows x64 hoàn tất 100% từ M0 → M7 (Ready to distribute!)**; còn lại **macOS Native Bridge & Apple Signing/Notarization**.
 
 ---
 
@@ -10,8 +10,8 @@
 
 | Chỉ số | Mục tiêu v1.0 | Đạt được hiện tại | Trạng thái |
 | :--- | :--- | :--- | :--- |
-| **Dung lượng `skyfSnap.exe`** | < 5 MB | **`639 KB`** (v0.1.3) | ✅ |
-| **Bộ phân phối Portable ZIP (`dist\`)** | < 5 MB | **`381 KB`** (v0.1.3) | ✅ |
+| **Dung lượng `skyfSnap.exe`** | < 5 MB | **`1,1 MB`** (v0.1.4) | ✅ |
+| **Bộ phân phối Portable ZIP (`dist\`)** | < 5 MB | **`792 KB`** (v0.1.4) | ✅ |
 | **RAM chạy nền — Private Memory** | — | **`1.94 MB`** | ✅ Siêu nhẹ |
 | **RAM chạy nền — Working Set** | < 8 MB | **`5.51 MB`** (`193` handles) | ✅ Đạt chuẩn |
 | **Single-instance IPC (`ss` / `--ping`)** | < 20 ms | **`4 ms`** | ✅ Tức thì |
@@ -24,7 +24,7 @@
 - [x] **M0 — Nền móng & Chạy nền siêu nhẹ:** Clean Architecture 4 tầng (`#![forbid(unsafe_code)]`), Tray + `WH_KEYBOARD_LL` chặn `PrintScreen` khỏi Win11 Snipping Tool, alias `ss`, Single-instance IPC, `Win32MemoryTrimmer`.
 - [x] **M1 — Chụp tức thì & Smart Region:** Multi-monitor HiDPI PerMonitorV2 (`5760×1440`+), Smart Window Detect, Kính lúp 11×11, Color Picker (`C`), `CaptureLastRegion`, **Unified `PrintScreen` Mode Pill Bar** (chỉ cần nhớ 1 phím `PrintScreen` cho toàn bộ app).
 - [x] **M2 — Preview & Vector Editor (Light Mode, 2-Row Toolbar):** `Pen`, `Highlight`, `Arrow`, `Box`, `Text` tiếng Việt, `1-2-3`, `Blur`, `Spotlight`, **Paint-style Size Slider (`1px`–`24px`)** kéo/cuộn chuột, 6 ô màu nền BG trực tiếp 1-click, Undo/Redo, Auto-Sync Clipboard, mặc định bo tròn 4 góc `14px`.
-- [x] **M3 — Vũ khí tiện ích:** Showcase Background Beautifier (6 preset loang màu/Trong suốt + đổ bóng + responsive 4K), **Pin to Screen + Ghost Click-Through Mode (`G` / giữ `Alt`)**, **Offline OCR tiếng Việt (`Windows.Media.Ocr`) + 1-Click Smart Redact (`Che PII`)**, **Pure-Rust QR Scanner (`rqrr`)**, **Quick History (`history.jsonl`)**, **Shell Drag & Drop Toast (`SHDoDragDrop`)**.
+- [x] **M3 — Vũ khí tiện ích:** Showcase Background Beautifier (6 preset loang màu/Trong suốt + đổ bóng + responsive 4K), **Pin to Screen + Ghost Click-Through Mode (`G` / giữ `Alt`)**, **Offline OCR tiếng Việt (`skyfsnap-ocr`) + 1-Click Smart Redact (`Che PII`)**, **Pure-Rust QR Scanner (`rqrr`)**, **Quick History (`history.jsonl`)**, **Shell Drag & Drop Toast (`SHDoDragDrop`)**.
 - [x] **M4 — Quay Video Hardware Siêu Nhẹ & Compact GIF:** Windows Media Foundation H.264 Main Profile + **WASAPI Loopback System Audio + AAC 128kbps muxing** + FastStart MP4 + Adaptive VFR + Pure-Rust Compact GIF + Auto-copy MP4/GIF vào Clipboard (`CF_HDROP`) + Floating HUD ẩn khỏi video (`WDA_EXCLUDEFROMCAPTURE`).
 - [x] **M5 — Scrolling Capture & Power Tools:** Scrolling Capture tự cuộn + tự bỏ header/footer dính (`PureRustScrollStitcher`), External CLI Action Hook (`post_action_command`), Control Hub Live Reload + đổi phím tắt trực tiếp trong UI.
 - [x] **M6 — Hardening & Stress Tests:**

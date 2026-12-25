@@ -39,6 +39,7 @@ pub fn sample_settings() -> AppSettings {
         open_editor_after_capture: true,
         show_preview_toast: false,
         launch_at_login: false,
+        check_updates: true,
         theme: AppTheme::Light,
         language: skyfsnap_domain::i18n::LanguageChoice::Vietnamese,
         beautifier: BeautifierConfig::default(),

@@ -124,6 +124,7 @@ pub(crate) enum ControlHit {
     ToggleShowCursor,
     ToggleCopyVideoFile,
     ToggleLaunchAtLogin,
+    ToggleCheckUpdates,
     Theme(AppTheme),
     Language(LanguageChoice),
     BgPreset(usize),
@@ -704,6 +705,12 @@ fn handle_control_click(hwnd: HWND, state: &mut SettingsState, hit: ControlHit) 
             let v = &mut state.settings.launch_at_login;
             *v = !*v;
             let msg = on_off(*v, tr("khởi động cùng Windows", "start with Windows"));
+            persist_settings(state, msg);
+        }
+        ControlHit::ToggleCheckUpdates => {
+            let v = &mut state.settings.check_updates;
+            *v = !*v;
+            let msg = on_off(*v, tr("báo khi có bản mới", "new version notices"));
             persist_settings(state, msg);
         }
         ControlHit::Theme(theme) => {

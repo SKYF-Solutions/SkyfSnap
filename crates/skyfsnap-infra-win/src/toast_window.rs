@@ -12,6 +12,7 @@ use skyfsnap_application::error::AppResult;
 use skyfsnap_application::ports::capture::PreviewToastPort;
 use skyfsnap_application::ports::system::MemoryTrimmerPort;
 use skyfsnap_domain::image::PixelBuffer;
+use skyfsnap_domain::release::Version;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::{
@@ -818,12 +819,38 @@ fn start_shell_file_drag(hwnd: HWND, path: &std::path::Path) -> AppResult<()> {
 /// Shows a lightweight non-blocking Light-Mode status notification toast at the bottom-right
 /// work area (used after Video/GIF recording, OCR copy, QR scan, or error reporting).
 pub fn show_status_toast(title: &str, detail: &str, reveal_file: Option<PathBuf>) {
+    spawn_status_toast(title, detail, reveal_file.map(ToastLink::Folder));
+}
+
+/// Tells the user about a newer version, with a button that opens its download page.
+pub fn show_update_toast(version: Version) {
+    spawn_status_toast(
+        &tf!(
+            "Đã có SkyfSnap {version}",
+            "SkyfSnap {version} is available"
+        ),
+        &tf!(
+            "Bạn đang dùng bản {}. Bấm để mở trang tải.",
+            "You have version {}. Open the download page to update.",
+            Version::current()
+        ),
+        Some(ToastLink::Release(version)),
+    );
+}
+
+enum ToastLink {
+    /// Show this file in its folder.
+    Folder(PathBuf),
+    Release(Version),
+}
+
+fn spawn_status_toast(title: &str, detail: &str, link: Option<ToastLink>) {
     let title = title.to_string();
     let detail = detail.to_string();
     let _ = std::thread::Builder::new()
         .name("skyfsnap-status-toast".to_string())
         .spawn(move || {
-            let _ = run_status_toast_window(title, detail, reveal_file);
+            let _ = run_status_toast_window(title, detail, link);
             Win32MemoryTrimmer::new().trim_working_set();
         });
 }
@@ -831,7 +858,7 @@ pub fn show_status_toast(title: &str, detail: &str, reveal_file: Option<PathBuf>
 struct StatusToastState {
     title: String,
     detail: String,
-    reveal_file: Option<PathBuf>,
+    link: Option<ToastLink>,
     rt: ID2D1HwndRenderTarget,
     font_title: IDWriteTextFormat,
     font_detail: IDWriteTextFormat,
@@ -855,7 +882,7 @@ const STATUS_H: i32 = 114;
 fn run_status_toast_window(
     title: String,
     detail: String,
-    reveal_file: Option<PathBuf>,
+    link: Option<ToastLink>,
 ) -> AppResult<()> {
     let ole_ok = unsafe { OleInitialize(None) }.is_ok();
     struct OleGuard(bool);
@@ -996,10 +1023,14 @@ fn run_status_toast_window(
             .map_err(|e| err(e.to_string()))
     };
 
+    let visible_ms = match link {
+        Some(ToastLink::Release(_)) => 15_000,
+        _ => 6000,
+    };
     let mut state = StatusToastState {
         title,
         detail,
-        reveal_file,
+        link,
         bg_brush: mk(1.0, 1.0, 1.0)?,
         border_brush: mk(0.80, 0.85, 0.91)?,
         accent_brush: mk(0.01, 0.52, 0.80)?,
@@ -1025,7 +1056,7 @@ fn run_status_toast_window(
     unsafe {
         let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
         let _ = InvalidateRect(hwnd, None, false);
-        let _ = SetTimer(hwnd, TIMER_AUTOCLOSE_ID, 6000, None);
+        let _ = SetTimer(hwnd, TIMER_AUTOCLOSE_ID, visible_ms, None);
     }
 
     let mut msg = MSG::default();
@@ -1060,27 +1091,31 @@ unsafe extern "system" fn status_toast_wnd_proc(
                     right: 158.0,
                     bottom: 100.0,
                 };
-                if state.reveal_file.is_some() && in_rect(x, y, open_r) {
-                    if let Some(ref p) = state.reveal_file {
-                        let args = format!("/select,\"{}\"", p.display());
-                        let open_w = encode_wide("open");
-                        let exp_w = encode_wide("explorer.exe");
-                        let args_w = encode_wide(&args);
-                        unsafe {
-                            ShellExecuteW(
-                                hwnd,
-                                PCWSTR(open_w.as_ptr()),
-                                PCWSTR(exp_w.as_ptr()),
-                                PCWSTR(args_w.as_ptr()),
-                                PCWSTR::null(),
-                                windows::Win32::UI::WindowsAndMessaging::SW_SHOW,
-                            );
+                if in_rect(x, y, open_r) {
+                    match &state.link {
+                        Some(ToastLink::Folder(p)) => {
+                            let args = format!("/select,\"{}\"", p.display());
+                            let open_w = encode_wide("open");
+                            let exp_w = encode_wide("explorer.exe");
+                            let args_w = encode_wide(&args);
+                            unsafe {
+                                ShellExecuteW(
+                                    hwnd,
+                                    PCWSTR(open_w.as_ptr()),
+                                    PCWSTR(exp_w.as_ptr()),
+                                    PCWSTR(args_w.as_ptr()),
+                                    PCWSTR::null(),
+                                    windows::Win32::UI::WindowsAndMessaging::SW_SHOW,
+                                );
+                            }
                         }
+                        Some(ToastLink::Release(version)) => {
+                            crate::update_check::open_web_page(&version.page());
+                        }
+                        None => {}
                     }
-                    let _ = unsafe { DestroyWindow(hwnd) };
-                } else {
-                    let _ = unsafe { DestroyWindow(hwnd) };
                 }
+                let _ = unsafe { DestroyWindow(hwnd) };
                 true
             }
             WM_RBUTTONUP | WM_CLOSE => {
@@ -1142,7 +1177,7 @@ unsafe extern "system" fn status_toast_wnd_proc(
                             bottom: 66.0,
                         },
                     );
-                    if state.reveal_file.is_some() {
+                    if state.link.is_some() {
                         draw_button(
                             rt,
                             D2D_RECT_F {
@@ -1154,7 +1189,10 @@ unsafe extern "system" fn status_toast_wnd_proc(
                             &state.accent_brush,
                             &state.text_white,
                             &state.font_btn,
-                            tr("Mở thư mục", "Open folder"),
+                            match state.link {
+                                Some(ToastLink::Release(_)) => tr("Tải bản mới", "Get it"),
+                                _ => tr("Mở thư mục", "Open folder"),
+                            },
                         );
                     }
                     draw_button(
